@@ -298,6 +298,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Fix: final segment (`b == last`) always valid → line reaches right edge; mid-trace gaps still break. Gridlines now span full canvas width (was inset 4px each side).
 - Verified by screenshot: gridlines edge-to-edge. Endpoint needs live data check. Build: release PASS; config restored.
 
+### 47. Trace uses full canvas width (no gap truncation) (2026-12-13)
+- Bug: lines ended ~1s of width short of right edge (gap-break flushed the run; post-gap flat part hid under other line). Owner: lines must align/use full graph canvas.
+- Fix: removed dt gap-break entirely — lines continuous across pauses to the right edge (latest point always at edge). Window-edge break kept (off-window segments skipped, clamped at canvas bounds).
+- Build: clippy clean, release PASS, smoke alive; config restored. Live endpoint needs owner LMU check.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

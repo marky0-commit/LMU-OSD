@@ -754,7 +754,8 @@ impl eframe::App for App {
                             out.push(Pos2::new(q.x.clamp(trace.min.x, trace.max.x), q.y.clamp(trace.min.y, trace.max.y)));
                         }
                     };
-                    let valid_seg = |a: usize, b: usize| (history[b].t - history[a].t <= 0.5 || b == last_smooth) && t_latest - history[b].t <= window;
+                    // no dt gap-break: lines always run continuously to the right edge (pause bridges over the gap)
+                    let valid_seg = |_a: usize, b: usize| t_latest - history[b].t <= window;
                     let mut thr: Vec<Pos2> = Vec::new();
                     let mut brk: Vec<Pos2> = Vec::new();
                     for i in 1..history.len() {
