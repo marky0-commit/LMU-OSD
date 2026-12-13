@@ -303,6 +303,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Fix: removed dt gap-break entirely — lines continuous across pauses to the right edge (latest point always at edge). Window-edge break kept (off-window segments skipped, clamped at canvas bounds).
 - Build: clippy clean, release PASS, smoke alive; config restored. Live endpoint needs owner LMU check.
 
+### 48. Trace plot inset — lines inside canvas borders (2026-12-13)
+- Bug: at 0%/100% stroke centered on canvas top/bottom borders, overlapping outside the graph edge.
+- Fix: plot area = canvas shrunk 3px all sides; point mapping + Catmull-Rom clamp use plot bounds. Lines at extremes now sit inside canvas (full width retained, 3px inset).
+- Verified live (LMU was running during test): brake=100% line inside top border, throttle=0% line inside bottom, both full-width. Build: release PASS; config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

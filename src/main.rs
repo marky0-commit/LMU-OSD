@@ -727,9 +727,14 @@ impl eframe::App for App {
                     // time-based x from game elapsed: poll/frame jitter no longer warps trace speed
                     let t_latest = history.last().unwrap().t;
                     let window = 5.0f32;
+                    // plot inset inside canvas: extreme values (0%/100%) stay inside borders, not overlapping them
+                    let plot = trace.shrink(3.0);
                     let pt = |i: usize, v: f32| {
                         let ago = (t_latest - history[i].t).max(0.0);
-                        Pos2::new(trace.max.x - ago / window * trace.width(), trace.bottom() - v * trace.height())
+                        Pos2::new(
+                            (plot.max.x - ago / window * plot.width()).clamp(plot.min.x, plot.max.x),
+                            (plot.bottom() - v.clamp(0.0, 1.0) * plot.height()).clamp(plot.min.y, plot.max.y),
+                        )
                     };
                     // 3-point smoothing, draw-only: dampens single-sample flicker, bars/data untouched
                     let last_smooth = history.len() - 1;
@@ -751,7 +756,7 @@ impl eframe::App for App {
                             let t2 = t * t;
                             let t3 = t2 * t;
                             let q = 0.5 * (2.0 * p1 + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p3 + p1 * 3.0 - p0 - p2 * 3.0) * t3);
-                            out.push(Pos2::new(q.x.clamp(trace.min.x, trace.max.x), q.y.clamp(trace.min.y, trace.max.y)));
+                            out.push(Pos2::new(q.x.clamp(plot.min.x, plot.max.x), q.y.clamp(plot.min.y, plot.max.y)));
                         }
                     };
                     // no dt gap-break: lines always run continuously to the right edge (pause bridges over the gap)
