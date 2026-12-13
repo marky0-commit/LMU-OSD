@@ -308,6 +308,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Fix: plot area = canvas shrunk 3px all sides; point mapping + Catmull-Rom clamp use plot bounds. Lines at extremes now sit inside canvas (full width retained, 3px inset).
 - Verified live (LMU was running during test): brake=100% line inside top border, throttle=0% line inside bottom, both full-width. Build: release PASS; config restored.
 
+### 49. Traces use entire canvas edges (inset reverted) (2026-12-13)
+- Owner: §48 inset left unused space at top/bottom/left/right. Plot area now = full trace rect again: 100% at top border, 0% at bottom border, latest at right border, window-oldest at left border. Gridlines already edge-to-edge.
+- Build: release PASS; smoke screenshot (pause menu) shows full-width gridlines; config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

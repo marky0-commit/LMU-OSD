@@ -727,8 +727,8 @@ impl eframe::App for App {
                     // time-based x from game elapsed: poll/frame jitter no longer warps trace speed
                     let t_latest = history.last().unwrap().t;
                     let window = 5.0f32;
-                    // plot inset inside canvas: extreme values (0%/100%) stay inside borders, not overlapping them
-                    let plot = trace.shrink(3.0);
+                    // traces use the entire canvas edges (0% = bottom border, 100% = top border)
+                    let plot = trace;
                     let pt = |i: usize, v: f32| {
                         let ago = (t_latest - history[i].t).max(0.0);
                         Pos2::new(
