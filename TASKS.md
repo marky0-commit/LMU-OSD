@@ -260,6 +260,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Everything else unchanged (wheel position/size, hide logic, opacity, tray, settings).
 - Build: clippy clean, release PASS, smoke alive, user config restored.
 
+### 40. Trace well redesign (change 1/owner polish series) (2026-12-13)
+- Trace area now recessed vs pill: darker base (11,11,14 @235 vs pill 18,18,20), throttle-green top hint strip + brake-red bottom hint strip (bar colors, alpha 55), 1px inner stroke for edge definition. Lines/gridlines/data untouched.
+- Verified by screenshot (autohide off, WAITING state): trace well clearly separated from pill body.
+- Build: release PASS; config restored after test.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.

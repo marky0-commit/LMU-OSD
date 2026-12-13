@@ -724,7 +724,18 @@ impl eframe::App for App {
                     Pos2::new(rect.min.x + 6.0, rect.min.y + 6.0),
                     Pos2::new(rect.min.x + 6.0 + rect.width() * 0.465, rect.max.y - 6.0),
                 );
-                p.rect_filled(trace, Rounding::ZERO, Color32::from_rgba_unmultiplied(20, 20, 22, 220));
+                // trace well: darker than pill + throttle-green top / brake-red bottom hints (bar colors)
+                p.rect_filled(trace, Rounding::ZERO, Color32::from_rgba_unmultiplied(11, 11, 14, 235));
+                p.rect_filled(
+                    Rect::from_min_max(trace.min, Pos2::new(trace.max.x, trace.min.y + 3.0)),
+                    Rounding::ZERO,
+                    Color32::from_rgba_unmultiplied(46, 204, 113, 55),
+                );
+                p.rect_filled(
+                    Rect::from_min_max(Pos2::new(trace.min.x, trace.max.y - 3.0), trace.max),
+                    Rounding::ZERO,
+                    Color32::from_rgba_unmultiplied(231, 76, 60, 55),
+                );
                 for f in [0.25f32, 0.5, 0.75] {
                     let y = trace.bottom() - f * trace.height();
                     p.line_segment(
@@ -732,6 +743,7 @@ impl eframe::App for App {
                         Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 22)),
                     );
                 }
+                p.rect_stroke(trace, Rounding::ZERO, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 18)));
                 if history.len() >= 2 {
                     // time-based x from game elapsed: poll/frame jitter no longer warps trace speed
                     let t_latest = history.last().unwrap().t;
