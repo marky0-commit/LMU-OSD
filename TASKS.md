@@ -272,6 +272,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Verified by screenshot (WAITING state): seamless dark trace, no strips. Line brightness needs live LMU check.
 - Build: release PASS; config restored after test.
 
+### 42. Trace canvas = bar-track color; lines smoothed (change 1 corrected) (2026-12-13)
+- Owner clarification: §41 changed wrong thing (line colors). Canvas now uses bar-track color `TRACK_C` (44,44,48) — same tone as F/B/T bar slots, clearly separated from black pill. GREEN/RED consts and 2.5px width restored to pre-§41 values.
+- Lines smoothed: Catmull-Rom curves (3 subdivisions/segment) through existing 3-point-smoothed values, drawn as single polylines per series with gap breaks; ABS segments overdrawn yellow per original segment. Clamped to canvas bounds (no overshoot outside).
+- Verified by screenshot: canvas grey panel distinct from pill, no strips. Line smoothness needs live LMU check.
+- Build: clippy clean, release PASS; config restored after test.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.

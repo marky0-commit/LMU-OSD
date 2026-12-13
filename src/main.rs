@@ -357,8 +357,8 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
 
 // ---------- overlay UI ----------
 
-const GREEN: Color32 = Color32::from_rgb(0, 230, 80);
-const RED: Color32 = Color32::from_rgb(255, 45, 45);
+const GREEN: Color32 = Color32::from_rgb(46, 204, 113);
+const RED: Color32 = Color32::from_rgb(231, 76, 60);
 const YELLOW: Color32 = Color32::from_rgb(241, 196, 15);
 const FFB_C: Color32 = Color32::from_rgb(79, 163, 224);
 const TRACK_C: Color32 = Color32::from_rgb(44, 44, 48);
@@ -724,8 +724,8 @@ impl eframe::App for App {
                     Pos2::new(rect.min.x + 6.0, rect.min.y + 6.0),
                     Pos2::new(rect.min.x + 6.0 + rect.width() * 0.465, rect.max.y - 6.0),
                 );
-                // trace sits seamless near-black like bar tracks; bright thick lines carry the pedal colors
-                p.rect_filled(trace, Rounding::ZERO, Color32::from_rgba_unmultiplied(14, 14, 16, 245));
+                // canvas matches bar tracks; lines keep original pedal colors
+                p.rect_filled(trace, Rounding::ZERO, TRACK_C);
                 for f in [0.25f32, 0.5, 0.75] {
                     let y = trace.bottom() - f * trace.height();
                     p.line_segment(
@@ -749,18 +749,55 @@ impl eframe::App for App {
                     let bv = |i: usize| {
                         if i == 0 || i == last_smooth { history[i].brake } else { (history[i - 1].brake + 2.0 * history[i].brake + history[i + 1].brake) / 4.0 }
                     };
-                    // segment per sample (perf still trivial: ≤300 lines/frame)
-                    let seg = |a: usize, b: usize| {
-                        if history[b].t - history[a].t > 0.5 || t_latest - history[b].t > window {
-                            return; // pause gap / off-window: break line instead of streaking
+                    // Catmull-Rom curves through smoothed points: one polyline per series, ABS segments overdrawn yellow
+                    let point = |i: usize, brake: bool| pt(i, if brake { bv(i) } else { tv(i) });
+                    let subdiv = |a: usize, b: usize, brake: bool, out: &mut Vec<Pos2>| {
+                        let p0 = point(a.saturating_sub(1), brake).to_vec2();
+                        let p1 = point(a, brake).to_vec2();
+                        let p2 = point(b, brake).to_vec2();
+                        let p3 = point((b + 1).min(last_smooth), brake).to_vec2();
+                        for step in 1..=3 {
+                            let t = step as f32 / 3.0;
+                            let t2 = t * t;
+                            let t3 = t2 * t;
+                            let q = 0.5 * (2.0 * p1 + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p3 + p1 * 3.0 - p0 - p2 * 3.0) * t3);
+                            out.push(Pos2::new(q.x.clamp(trace.min.x, trace.max.x), q.y.clamp(trace.min.y, trace.max.y)));
                         }
-                        p.line_segment([pt(a, tv(a)), pt(b, tv(b))], Stroke::new(3.5_f32, GREEN));
-                        let bc = if history[b].abs_active { YELLOW } else { RED };
-                        p.line_segment([pt(a, bv(a)), pt(b, bv(b))], Stroke::new(3.5_f32, bc));
                     };
-                    // every point: stepped drawing skipped single-sample ABS pulses (flicker)
+                    let valid_seg = |a: usize, b: usize| history[b].t - history[a].t <= 0.5 && t_latest - history[b].t <= window;
+                    let mut thr: Vec<Pos2> = Vec::new();
+                    let mut brk: Vec<Pos2> = Vec::new();
                     for i in 1..history.len() {
-                        seg(i - 1, i);
+                        let (a, b) = (i - 1, i);
+                        if !valid_seg(a, b) {
+                            if thr.len() >= 2 {
+                                p.add(egui::epaint::Shape::line(std::mem::take(&mut thr), Stroke::new(2.5_f32, GREEN)));
+                            }
+                            if brk.len() >= 2 {
+                                p.add(egui::epaint::Shape::line(std::mem::take(&mut brk), Stroke::new(2.5_f32, RED)));
+                            }
+                            continue;
+                        }
+                        if thr.is_empty() {
+                            thr.push(point(a, false));
+                            brk.push(point(a, true));
+                        }
+                        subdiv(a, b, false, &mut thr);
+                        subdiv(a, b, true, &mut brk);
+                    }
+                    if thr.len() >= 2 {
+                        p.add(egui::epaint::Shape::line(thr, Stroke::new(2.5_f32, GREEN)));
+                    }
+                    if brk.len() >= 2 {
+                        p.add(egui::epaint::Shape::line(brk, Stroke::new(2.5_f32, RED)));
+                    }
+                    for i in 1..history.len() {
+                        let (a, b) = (i - 1, i);
+                        if history[b].abs_active && valid_seg(a, b) {
+                            let mut pts = vec![point(a, true)];
+                            subdiv(a, b, true, &mut pts);
+                            p.add(egui::epaint::Shape::line(pts, Stroke::new(2.5_f32, YELLOW)));
+                        }
                     }
                 } else if !connected {
                     txt(p, trace.center(), "WAITING FOR LMU", rect.height() * 0.11, Color32::from_rgb(150, 150, 155));
