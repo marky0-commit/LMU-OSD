@@ -19,7 +19,7 @@ use eframe::egui::{
 };
 use windows_sys::{
     Win32::{
-        Foundation::{CloseHandle, HANDLE, HWND},
+        Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM},
         Graphics::Gdi::{CombineRgn, CreateEllipticRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR},
         System::{
             Memory::{
@@ -28,9 +28,13 @@ use windows_sys::{
             },
             Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE},
         },
+        UI::Shell::{Shell_NotifyIconW, NOTIFYICONDATAW, NIM_ADD, NIM_DELETE, NIF_ICON, NIF_MESSAGE, NIF_TIP},
         UI::WindowsAndMessaging::{
-            GetWindowLongPtrW, IsWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
-            GWL_EXSTYLE, LWA_ALPHA, WS_EX_LAYERED,
+            AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
+            GetCursorPos, GetWindowLongPtrW, IsWindow, LoadIconW, RegisterClassW, SetForegroundWindow,
+            SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, TrackPopupMenuEx, IDI_APPLICATION,
+            GWL_EXSTYLE, HWND_MESSAGE, LWA_ALPHA, MF_STRING, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+            WM_CONTEXTMENU, WM_LBUTTONUP, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WNDCLASSW,
         },
     },
 };
@@ -362,45 +366,49 @@ const TRACK_C: Color32 = Color32::from_rgb(44, 44, 48);
 
 struct App {
     shared: Arc<Mutex<Shared>>,
-    locked: bool, // click-through on
     last_bits: Option<u64>,
     last_connected: bool,
     wheel: egui::TextureHandle,
-    scale_idx: usize,
     last_outer: Option<Rect>,
     saved_pos: Option<Pos2>,
     last_save: std::time::Instant,
     hwnd: HWND,
-    autohide: bool,
-    opacity: f32,
+    is_hidden: bool,
+    settings: Arc<Mutex<UiSettings>>,
+    tray_rx: std::sync::mpsc::Receiver<TrayEvent>,
+    tray_hwnd: HWND,
+    show_settings: bool,
+    forced_hidden: bool,
     cfg_mtime: Option<std::time::SystemTime>,
     cfg_check: std::time::Instant,
     region_size: (i32, i32),
-    applied_opacity: f32,
+    applied_pct: u32,
     visible_until: std::time::Instant,
     connected_since: Option<std::time::Instant>,
     last_data_at: std::time::Instant,
 }
 
 impl App {
-    fn new(shared: Arc<Mutex<Shared>>, wheel: egui::TextureHandle, locked: bool, scale_idx: usize, autohide: bool, opacity: f32) -> Self {
+    fn new(shared: Arc<Mutex<Shared>>, wheel: egui::TextureHandle, settings: UiSettings, tray_rx: std::sync::mpsc::Receiver<TrayEvent>, tray_hwnd: HWND) -> Self {
         Self {
             shared,
-            locked,
             last_bits: None,
             last_connected: false,
             wheel,
-            scale_idx,
+            settings: Arc::new(Mutex::new(settings)),
+            tray_rx,
+            tray_hwnd,
+            show_settings: false,
+            forced_hidden: false,
             last_outer: None,
             saved_pos: None,
             last_save: std::time::Instant::now(),
             hwnd: std::ptr::null_mut(),
-            autohide,
-            opacity,
+            is_hidden: false,
             cfg_mtime: std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok(),
             cfg_check: std::time::Instant::now(),
             region_size: (0, 0),
-            applied_opacity: -1.0,
+            applied_pct: u32::MAX,
             visible_until: std::time::Instant::now() + Duration::from_secs(3),
             connected_since: None,
             last_data_at: std::time::Instant::now(),
@@ -410,16 +418,142 @@ impl App {
     fn save_cfg(&mut self) {
         let pos = self.last_outer.map(|r| r.min);
         self.saved_pos = pos;
+        let st = *self.settings.lock().unwrap();
         save_config(&Config {
             pos,
-            locked: self.locked,
-            scale_idx: self.scale_idx,
-            autohide: self.autohide,
-            opacity: (self.opacity * 100.0) as u32,
+            locked: st.locked,
+            scale_idx: st.scale_idx,
+            autohide: st.autohide,
+            opacity: st.opacity_pct,
         });
         self.cfg_mtime = std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok();
     }
 
+}
+
+#[derive(Clone, Copy)]
+struct UiSettings {
+    locked: bool,
+    scale_idx: usize,
+    autohide: bool,
+    opacity_pct: u32,
+    close_requested: bool,
+    quit_requested: bool,
+}
+
+#[derive(Clone, Copy)]
+enum TrayEvent {
+    ToggleShow,
+    OpenSettings,
+    Quit,
+}
+
+static TRAY_TX: std::sync::OnceLock<std::sync::mpsc::Sender<TrayEvent>> = std::sync::OnceLock::new();
+
+unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if msg == WM_USER + 100 {
+        let send = |e: TrayEvent| {
+            if let Some(tx) = TRAY_TX.get() {
+                let _ = tx.send(e);
+            }
+        };
+        match (lparam & 0xffff) as u32 {
+            WM_LBUTTONUP => send(TrayEvent::ToggleShow),
+            WM_RBUTTONUP | WM_CONTEXTMENU => unsafe {
+                let menu = CreatePopupMenu();
+                if !menu.is_null() {
+                    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+                    AppendMenuW(menu, MF_STRING, 1001, wide("Settings").as_ptr());
+                    AppendMenuW(menu, MF_STRING, 1002, wide("Show / Hide").as_ptr());
+                    AppendMenuW(menu, MF_STRING, 1003, wide("Quit").as_ptr());
+                    let mut pt: POINT = std::mem::zeroed();
+                    GetCursorPos(&mut pt);
+                    SetForegroundWindow(hwnd);
+                    let cmd = TrackPopupMenuEx(
+                        menu,
+                        TPM_BOTTOMALIGN | TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                        pt.x,
+                        pt.y,
+                        hwnd,
+                        std::ptr::null_mut(),
+                    );
+                    DestroyMenu(menu);
+                    match cmd {
+                        1001 => send(TrayEvent::OpenSettings),
+                        1002 => send(TrayEvent::ToggleShow),
+                        1003 => send(TrayEvent::Quit),
+                        _ => {}
+                    }
+                }
+            },
+            _ => {}
+        }
+    }
+    DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+fn create_tray_window() -> HWND {
+    unsafe {
+        let class_name: Vec<u16> = "LMU_Tray_Wnd\0".encode_utf16().collect();
+        let wc = WNDCLASSW {
+            style: 0,
+            lpfnWndProc: Some(tray_proc),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: std::ptr::null_mut(),
+            hIcon: std::ptr::null_mut(),
+            hCursor: std::ptr::null_mut(),
+            hbrBackground: std::ptr::null_mut(),
+            lpszMenuName: std::ptr::null(),
+            lpszClassName: class_name.as_ptr(),
+        };
+        RegisterClassW(&wc);
+        let hwnd = CreateWindowExW(
+            0,
+            class_name.as_ptr(),
+            class_name.as_ptr(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            HWND_MESSAGE,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null(),
+        );
+        if hwnd.is_null() {
+            return hwnd;
+        }
+        let mut tip = [0u16; 128];
+        for (i, c) in "LMU Telemetry Overlay".encode_utf16().enumerate() {
+            tip[i] = c;
+        }
+        let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
+        nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+        nid.hWnd = hwnd;
+        nid.uID = 1;
+        nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        nid.uCallbackMessage = WM_USER + 100;
+        nid.hIcon = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION);
+        nid.szTip = tip;
+        Shell_NotifyIconW(NIM_ADD, &nid);
+        hwnd
+    }
+}
+
+fn delete_tray_icon(hwnd: HWND) {
+    if hwnd.is_null() {
+        return;
+    }
+    unsafe {
+        let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
+        nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+        nid.hWnd = hwnd;
+        nid.uID = 1;
+        Shell_NotifyIconW(NIM_DELETE, &nid);
+        DestroyWindow(hwnd);
+    }
 }
 
 fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32) {
@@ -429,6 +563,7 @@ fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32) {
 
 impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        delete_tray_icon(self.tray_hwnd);
         self.save_cfg();
     }
 
@@ -468,6 +603,25 @@ impl eframe::App for App {
             let g = self.shared.lock().unwrap();
             (g.history.iter().copied().collect::<Vec<_>>(), g.latest, g.connected)
         };
+        let st = *self.settings.lock().unwrap();
+        while let Ok(ev) = self.tray_rx.try_recv() {
+            match ev {
+                TrayEvent::OpenSettings => {
+                    self.show_settings = true;
+                    self.forced_hidden = false;
+                    self.visible_until = std::time::Instant::now() + Duration::from_secs(10);
+                }
+                TrayEvent::ToggleShow => {
+                    if self.forced_hidden || self.is_hidden {
+                        self.forced_hidden = false;
+                        self.visible_until = std::time::Instant::now() + Duration::from_secs(10);
+                    } else {
+                        self.forced_hidden = true;
+                    }
+                }
+                TrayEvent::Quit => ctx.send_viewport_cmd(ViewportCommand::Close),
+            }
+        }
         let cur_bits = latest.map(|s| s.elapsed_bits);
         let prev_connected = self.last_connected;
         let new_data = cur_bits != self.last_bits || connected != self.last_connected;
@@ -493,23 +647,27 @@ impl eframe::App for App {
                 self.cfg_mtime = mt;
                 let c = load_config();
                 // only real setting changes refresh grace (own position saves must not keep pill alive)
-                if c.locked != self.locked
-                    || c.scale_idx != self.scale_idx
-                    || c.autohide != self.autohide
-                    || (c.opacity as f32 / 100.0 - self.opacity).abs() > 0.001
-                {
+                let mut st2 = self.settings.lock().unwrap();
+                let changed = c.locked != st2.locked
+                    || c.scale_idx != st2.scale_idx
+                    || c.autohide != st2.autohide
+                    || c.opacity != st2.opacity_pct;
+                if changed {
                     self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
-                }
-                if c.locked != self.locked {
-                    self.locked = c.locked;
-                    ctx.send_viewport_cmd(ViewportCommand::MousePassthrough(self.locked));
-                }
-                self.autohide = c.autohide;
-                self.opacity = c.opacity as f32 / 100.0;
-                if c.scale_idx != self.scale_idx {
-                    self.scale_idx = c.scale_idx;
-                    let f = SCALES[self.scale_idx];
-                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(BASE_SIZE[0] * f, BASE_SIZE[1] * f)));
+                    let lock_changed = c.locked != st2.locked;
+                    let scale_changed = c.scale_idx != st2.scale_idx;
+                    st2.locked = c.locked;
+                    st2.autohide = c.autohide;
+                    st2.opacity_pct = c.opacity;
+                    st2.scale_idx = c.scale_idx;
+                    drop(st2);
+                    if lock_changed {
+                        ctx.send_viewport_cmd(ViewportCommand::MousePassthrough(c.locked));
+                    }
+                    if scale_changed {
+                        let f = SCALES[c.scale_idx];
+                        ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(BASE_SIZE[0] * f, BASE_SIZE[1] * f)));
+                    }
                 }
             }
         }
@@ -522,12 +680,12 @@ impl eframe::App for App {
                 if ex & WS_EX_LAYERED as isize == 0 {
                     SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED as isize);
                     SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020);
-                    self.applied_opacity = -1.0;
+                    self.applied_pct = u32::MAX;
                 }
             }
-            if (self.opacity - self.applied_opacity).abs() > 0.001 {
-                self.applied_opacity = self.opacity;
-                unsafe { SetLayeredWindowAttributes(self.hwnd, 0, (self.opacity * 255.0) as u8, LWA_ALPHA); }
+            if st.opacity_pct != self.applied_pct {
+                self.applied_pct = st.opacity_pct;
+                unsafe { SetLayeredWindowAttributes(self.hwnd, 0, (st.opacity_pct as f32 / 100.0 * 255.0) as u8, LWA_ALPHA); }
             }
         }
         if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
@@ -555,7 +713,9 @@ impl eframe::App for App {
         }
         // auto-hide by drawing nothing: window never moves, so it always reappears next frame on track.
         let stale = now.duration_since(self.last_data_at) > Duration::from_secs(3);
-        let desired_hidden = self.autohide && now > self.visible_until && (!connected || stale);
+        let desired_hidden = self.forced_hidden
+            || (st.autohide && !self.show_settings && now > self.visible_until && (!connected || stale));
+        self.is_hidden = desired_hidden;
         if desired_hidden {
             return;
         }
@@ -573,7 +733,7 @@ impl eframe::App for App {
                 // no pill stroke: 1px arc stroke tessellates into dotted white dashes (feathering off)
 
                 // minimal: no handle/label. Drag anywhere on pill when unlocked.
-                if !self.locked {
+                if !st.locked {
                     let (pressed, pos) = ui.input(|i| (i.pointer.button_pressed(egui::PointerButton::Primary), i.pointer.latest_pos()));
                     if pressed && pos.is_some_and(|pos| rect.contains(pos)) {
                         ctx.send_viewport_cmd(ViewportCommand::StartDrag);
@@ -704,6 +864,65 @@ impl eframe::App for App {
                         texture_id: tex.id(),
                     }));
             });
+        if self.show_settings {
+            let before = *self.settings.lock().unwrap();
+            let st_arc = self.settings.clone();
+            ctx.show_viewport_deferred(
+                egui::ViewportId::from_hash_of("lmu-settings"),
+                egui::ViewportBuilder::default()
+                    .with_inner_size([340.0, 250.0])
+                    .with_resizable(false)
+                    .with_title("LMU Overlay Settings"),
+                move |sctx, _class| {
+                    egui::CentralPanel::default().show(sctx, |ui| {
+                        let mut st = st_arc.lock().unwrap();
+                        ui.heading("LMU Overlay Settings");
+                        ui.label("Size");
+                        ui.horizontal(|ui| {
+                            for (i, label) in ["Small", "Normal", "Large"].iter().enumerate() {
+                                if ui.selectable_label(st.scale_idx == i, *label).clicked() {
+                                    st.scale_idx = i;
+                                }
+                            }
+                        });
+                        ui.checkbox(&mut st.locked, "Locked (click-through)");
+                        ui.checkbox(&mut st.autohide, "Auto-hide when off-track");
+                        ui.label("Opacity");
+                        ui.add(egui::Slider::new(&mut st.opacity_pct, 30..=100).suffix("%"));
+                        if ui.button("Quit overlay").clicked() {
+                            st.quit_requested = true;
+                        }
+                        if sctx.input(|i| i.viewport().close_requested()) {
+                            st.close_requested = true;
+                        }
+                    });
+                },
+            );
+            let after = *self.settings.lock().unwrap();
+            let changed = after.locked != before.locked
+                || after.scale_idx != before.scale_idx
+                || after.autohide != before.autohide
+                || after.opacity_pct != before.opacity_pct;
+            if changed {
+                self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
+                if after.locked != before.locked {
+                    ctx.send_viewport_cmd(ViewportCommand::MousePassthrough(after.locked));
+                }
+                if after.scale_idx != before.scale_idx {
+                    let f = SCALES[after.scale_idx];
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(BASE_SIZE[0] * f, BASE_SIZE[1] * f)));
+                }
+                self.save_cfg();
+            }
+            if after.close_requested {
+                self.show_settings = false;
+                self.settings.lock().unwrap().close_requested = false;
+                self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
+            }
+            if after.quit_requested {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+        }
     }
 }
 
@@ -736,6 +955,9 @@ fn main() -> eframe::Result<()> {
     let shared = Arc::new(Mutex::new(Shared::default()));
 
     let cfg = load_config();
+    let (ttx, trx) = std::sync::mpsc::channel();
+    let _ = TRAY_TX.set(ttx);
+    let tray_hwnd = create_tray_window();
     let f = SCALES[cfg.scale_idx];
     let mut vb = ViewportBuilder::default()
         .with_inner_size([BASE_SIZE[0] * f, BASE_SIZE[1] * f])
@@ -763,7 +985,14 @@ fn main() -> eframe::Result<()> {
             let s2 = shared.clone();
             let rctx = cc.egui_ctx.clone();
             std::thread::spawn(move || reader(s2, rctx));
-            Ok(Box::new(App::new(shared, wheel, cfg.locked, cfg.scale_idx, cfg.autohide, cfg.opacity as f32 / 100.0)))
+            Ok(Box::new(App::new(shared, wheel, UiSettings {
+                locked: cfg.locked,
+                scale_idx: cfg.scale_idx,
+                autohide: cfg.autohide,
+                opacity_pct: cfg.opacity,
+                close_requested: false,
+                quit_requested: false,
+            }, trx, tray_hwnd)))
         }),
     )
 }

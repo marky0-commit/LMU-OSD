@@ -14,8 +14,9 @@ Status: **work in progress** — no releases yet.
   steering-wheel icon.
 - Reads `LMU_Data` shared memory in a background thread at 60Hz under the
   SDK spin-lock; graceful waiting state when LMU is not running.
-- Separate settings app (`lmu-settings.exe`): size, locked/click-through,
-  auto-hide off-track, opacity. Changes apply to the running overlay live.
+- Built-in settings window + system-tray icon/menu (Show/Hide, Settings,
+  Quit): size, locked/click-through, auto-hide off-track, opacity.
+  Changes apply instantly. Single exe — no separate settings app.
 - Portable config: `lmu-overlay-config.txt` stored beside the exes.
 - Release profile tuned (`lto`, `codegen-units = 1`, `strip`) — overlay
   exe is ~3.9 MB. Near-zero CPU/GPU when idle; repaint only on new
@@ -29,17 +30,18 @@ Requirements: Windows, Rust (stable).
 cargo build --release
 ```
 
-Outputs in `target\release\`:
+Output in `target\release\`:
 
-- `lmu-telemetry-overlay.exe` — the HUD
-- `lmu-settings.exe` — settings app
+- `lmu-telemetry-overlay.exe` — HUD + settings + tray, all in one exe
 
-Keep both exes in the **same folder** (config is stored next to them).
+Config is stored beside the exe (`lmu-overlay-config.txt`), so the exe
+stays portable — copy it anywhere and settings travel with it.
 
 ## Usage
 
-1. Launch `lmu-settings.exe`, pick size/lock/opacity, click
-   **Launch / restart overlay**.
+1. Launch `lmu-telemetry-overlay.exe`. Right-click its tray icon →
+   **Settings** to pick size/lock/opacity (icon may sit under the `^`
+   overflow in the taskbar tray area).
 2. Start Le Mans Ultimate (borderless/windowed recommended so the overlay
    can composite on top), enter a session and drive — the pill shows live
    trace, pedals/FFB, gear and speed.
@@ -50,8 +52,7 @@ Keep both exes in the **same folder** (config is stored next to them).
 
 | Path | Purpose |
 |---|---|
-| `src/main.rs` | Overlay app + LMU shared-memory reader |
-| `src/bin/settings.rs` | Settings app |
+| `src/main.rs` | Overlay app + tray + settings window + LMU reader |
 | `src/lib.rs` | Shared portable config load/save |
 | `assets/wheel.rgba` | Embedded steering-wheel texture (256×256 RGBA) |
 | `TASKS.md` | Development task log |

@@ -243,6 +243,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Added `PLAN.md` (compact current plan; supersedes Pending below) and `PRIORITIES.md` (locked principles — do not edit without owner instruction).
 - Build/smoke: release PASS both exes; `target/debug` removed. Pushed.
 
+### 37. Single-exe merge: tray + built-in settings window (2026-12-13)
+- Settings UI moved into overlay exe as deferred viewport (shared `UiSettings` state, apply-on-change: passthrough/size/save). Separate `lmu-settings` binary deleted.
+- System tray: manual Win32 `Shell_NotifyIconW` on message-only window, icon = IDI_APPLICATION, tip "LMU Telemetry Overlay", callback menu (Settings / Show-Hide toggle / Quit) + left-click toggle. Events via channel polled in `update()`; Show clears forced-hide + 10s grace, Settings opens window, Quit closes app (tray icon removed on exit).
+- Overlay behavior unchanged otherwise (trace/bars/hide logic §33, LWA opacity, region clip, single-instance, portable config).
+- Build: clippy clean (all targets), release PASS single exe 4.23 MB. Smoke: overlay+settings-window codepaths compile/run; tray menu needs owner click test (message window not externally findable for automation). README/PLAN updated for single exe.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
