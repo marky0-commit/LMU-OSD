@@ -375,6 +375,7 @@ struct App {
     hwnd: HWND,
     is_hidden: bool,
     settings: Arc<Mutex<UiSettings>>,
+    applied_settings: UiSettings,
     tray_rx: std::sync::mpsc::Receiver<TrayEvent>,
     tray_hwnd: HWND,
     show_settings: bool,
@@ -396,6 +397,7 @@ impl App {
             last_connected: false,
             wheel,
             settings: Arc::new(Mutex::new(settings)),
+            applied_settings: settings,
             tray_rx,
             tray_hwnd,
             show_settings: false,
@@ -865,7 +867,6 @@ impl eframe::App for App {
                     }));
             });
         if self.show_settings {
-            let before = *self.settings.lock().unwrap();
             let st_arc = self.settings.clone();
             ctx.show_viewport_deferred(
                 egui::ViewportId::from_hash_of("lmu-settings"),
@@ -898,28 +899,30 @@ impl eframe::App for App {
                     });
                 },
             );
-            let after = *self.settings.lock().unwrap();
-            let changed = after.locked != before.locked
-                || after.scale_idx != before.scale_idx
-                || after.autohide != before.autohide
-                || after.opacity_pct != before.opacity_pct;
+            // deferred pass runs after this read, so diff against last frame's applied state, not same-frame snapshot
+            let cur = *self.settings.lock().unwrap();
+            let changed = cur.locked != self.applied_settings.locked
+                || cur.scale_idx != self.applied_settings.scale_idx
+                || cur.autohide != self.applied_settings.autohide
+                || cur.opacity_pct != self.applied_settings.opacity_pct;
             if changed {
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
-                if after.locked != before.locked {
-                    ctx.send_viewport_cmd(ViewportCommand::MousePassthrough(after.locked));
+                if cur.locked != self.applied_settings.locked {
+                    ctx.send_viewport_cmd(ViewportCommand::MousePassthrough(cur.locked));
                 }
-                if after.scale_idx != before.scale_idx {
-                    let f = SCALES[after.scale_idx];
+                if cur.scale_idx != self.applied_settings.scale_idx {
+                    let f = SCALES[cur.scale_idx];
                     ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(BASE_SIZE[0] * f, BASE_SIZE[1] * f)));
                 }
                 self.save_cfg();
             }
-            if after.close_requested {
+            self.applied_settings = cur;
+            if cur.close_requested {
                 self.show_settings = false;
                 self.settings.lock().unwrap().close_requested = false;
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
             }
-            if after.quit_requested {
+            if cur.quit_requested {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
         }

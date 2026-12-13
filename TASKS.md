@@ -249,6 +249,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Overlay behavior unchanged otherwise (trace/bars/hide logic §33, LWA opacity, region clip, single-instance, portable config).
 - Build: clippy clean (all targets), release PASS single exe 4.23 MB. Smoke: overlay+settings-window codepaths compile/run; tray menu needs owner click test (message window not externally findable for automation). README/PLAN updated for single exe.
 
+### 38. Live resize from settings window fixed (2026-12-13)
+- Bug: scale clicks in settings window didn't resize live (locked toggle had same flaw). Cause: deferred settings pass runs after root update snapshots state, so same-frame before/after diff always saw no change.
+- Fix: persistent `applied_settings` snapshot diffed every frame; changes apply (passthrough, InnerSize, save) next frame regardless of pass order.
+- Build: clippy clean, release PASS, smoke alive. Config restored after test.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
