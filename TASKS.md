@@ -237,6 +237,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Commits: `feat: LMU telemetry overlay (WIP)`, `docs: add README and MIT license` (MIT, © Mark Harvey Dolera).
 - No release published (WIP); `.gitignore` present (target/, vault files, configs/logs excluded).
 
+### 36. Cleanup pass + PLAN/PRIORITIES docs (2026-12-13)
+- Removed: legacy %APPDATA% config fallback (portable exe-dir only), unused `Win32_UI_Input_KeyboardAndMouse` feature, `mapping_open` diagnostic branch (single WAITING message), duplicate `was_connected` (reuses `prev_connected`), dead `is_hidden`, optional wheel wrapper (now required handle), stale comments. Clippy clean.
+- Kept intentionally: explicit `Vehicle` layout fields (offset safety), diagnostic-free reader guards, periodic position save (survives `taskkill /F`).
+- Added `PLAN.md` (compact current plan; supersedes Pending below) and `PRIORITIES.md` (locked principles — do not edit without owner instruction).
+- Build/smoke: release PASS both exes; `target/debug` removed. Pushed.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.

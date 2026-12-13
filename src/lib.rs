@@ -18,26 +18,17 @@ impl Default for Config {
     }
 }
 
-/// Portable: config lives next to the exes. Falls back to legacy %APPDATA% path on load only.
+/// Portable: config lives next to the exes.
 pub fn config_path() -> std::path::PathBuf {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
         return dir.join("lmu-overlay-config.txt");
     }
-    legacy_config_path()
-}
-
-pub fn legacy_config_path() -> std::path::PathBuf {
-    let dir = std::env::var_os("APPDATA")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from("."));
-    dir.join("lmu-telemetry-overlay").join("config.txt")
+    std::path::PathBuf::from("lmu-overlay-config.txt")
 }
 
 pub fn load_config() -> Config {
     let mut cfg = Config::default();
-    let text = std::fs::read_to_string(config_path())
-        .or_else(|_| std::fs::read_to_string(legacy_config_path()));
-    let Ok(text) = text else { return cfg };
+    let Ok(text) = std::fs::read_to_string(config_path()) else { return cfg };
     for line in text.lines() {
         if let Some((k, v)) = line.split_once('=') {
             match k {

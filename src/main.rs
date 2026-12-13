@@ -103,7 +103,6 @@ struct Shared {
     history: VecDeque<Sample>,
     latest: Option<Sample>,
     connected: bool,
-    mapping_open: bool,
 }
 
 fn pedal(v: f64) -> f32 {
@@ -190,7 +189,7 @@ impl Mapping {
     }
 
     /// Copy player vehicle under SDK spin-lock (waiters @+0, busy @+4).
-    /// shortcut: if lock mapping missing, read unlocked — rare torn sample, upgrade: retry-open lock.
+    /// If lock mapping is missing, read unlocked; reader retries opening it each poll.
     fn read_player(&self) -> Option<Vehicle> {
         unsafe {
             let base = self.view.Value.cast::<u8>();
@@ -262,12 +261,10 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
             {
                 let mut g = shared.lock().unwrap();
                 g.connected = false;
-                g.mapping_open = false;
             }
             std::thread::sleep(Duration::from_millis(500));
             continue;
         };
-        shared.lock().unwrap().mapping_open = true;
         ffb_smooth = 0.0;
         let mut ticks = 0u32;
         let mut none_streak = 0u32;
@@ -301,7 +298,7 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
                         throttle: pedal(v.unfiltered_throttle),
                         brake: pedal(v.unfiltered_brake),
                         ffb: ffb_smooth,
-                        // shortcut: normalized filtered steering -1..1 drives ring; no arm-angle field in LMU struct.
+                        // normalized filtered steering -1..1 drives wheel rotation; LMU struct has no arm-angle field.
                         steering: steer(v.filtered_steering),
                         abs_active: v.abs_active != 0,
                         gear: v.gear,
@@ -340,7 +337,7 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
                 }
             }
             ticks += 1;
-            if ticks % 60 == 0 && !map.source_alive() {
+            if ticks.is_multiple_of(60) && !map.source_alive() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(16));
@@ -348,7 +345,6 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
         {
             let mut g = shared.lock().unwrap();
             g.connected = false;
-            g.mapping_open = false;
             g.latest = None;
             g.history.clear();
         }
@@ -369,27 +365,25 @@ struct App {
     locked: bool, // click-through on
     last_bits: Option<u64>,
     last_connected: bool,
-    wheel: Option<egui::TextureHandle>,
+    wheel: egui::TextureHandle,
     scale_idx: usize,
     last_outer: Option<Rect>,
     saved_pos: Option<Pos2>,
     last_save: std::time::Instant,
     hwnd: HWND,
-    is_hidden: bool,
     autohide: bool,
     opacity: f32,
     cfg_mtime: Option<std::time::SystemTime>,
     cfg_check: std::time::Instant,
     region_size: (i32, i32),
     applied_opacity: f32,
-    was_connected: bool,
     visible_until: std::time::Instant,
     connected_since: Option<std::time::Instant>,
     last_data_at: std::time::Instant,
 }
 
 impl App {
-    fn new(shared: Arc<Mutex<Shared>>, wheel: Option<egui::TextureHandle>, locked: bool, scale_idx: usize, autohide: bool, opacity: f32) -> Self {
+    fn new(shared: Arc<Mutex<Shared>>, wheel: egui::TextureHandle, locked: bool, scale_idx: usize, autohide: bool, opacity: f32) -> Self {
         Self {
             shared,
             locked,
@@ -401,14 +395,12 @@ impl App {
             saved_pos: None,
             last_save: std::time::Instant::now(),
             hwnd: std::ptr::null_mut(),
-            is_hidden: false,
             autohide,
             opacity,
             cfg_mtime: std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok(),
             cfg_check: std::time::Instant::now(),
             region_size: (0, 0),
             applied_opacity: -1.0,
-            was_connected: false,
             visible_until: std::time::Instant::now() + Duration::from_secs(3),
             connected_since: None,
             last_data_at: std::time::Instant::now(),
@@ -472,11 +464,12 @@ impl eframe::App for App {
                 }
             }
         }
-        let (history, latest, connected, mapping_open) = {
+        let (history, latest, connected) = {
             let g = self.shared.lock().unwrap();
-            (g.history.iter().copied().collect::<Vec<_>>(), g.latest, g.connected, g.mapping_open)
+            (g.history.iter().copied().collect::<Vec<_>>(), g.latest, g.connected)
         };
         let cur_bits = latest.map(|s| s.elapsed_bits);
+        let prev_connected = self.last_connected;
         let new_data = cur_bits != self.last_bits || connected != self.last_connected;
         if cur_bits.is_some() && cur_bits != self.last_bits {
             self.last_data_at = std::time::Instant::now();
@@ -484,8 +477,7 @@ impl eframe::App for App {
         self.last_bits = cur_bits;
         self.last_connected = connected;
         // Perf: repaint only on new elapsed sample. Driving capped 30fps (smooth, ~2% GPU), idle heartbeat.
-        // shortcut: literal 0% GPU impossible while animating a trace; target near-zero idle, low driving.
-        // upgrade: stop repaint entirely when disconnected after first paint.
+        // heartbeat kept while disconnected so hide/show and config reload wake promptly
         ctx.request_repaint_after(Duration::from_millis(if new_data {
             33
         } else if connected {
@@ -538,10 +530,8 @@ impl eframe::App for App {
                 unsafe { SetLayeredWindowAttributes(self.hwnd, 0, (self.opacity * 255.0) as u8, LWA_ALPHA); }
             }
         }
-        if !self.is_hidden {
-            if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
-                self.last_outer = Some(outer);
-            }
+        if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
+            self.last_outer = Some(outer);
         }
         let now = std::time::Instant::now();
         let moved = match (self.last_outer, self.saved_pos) {
@@ -553,22 +543,19 @@ impl eframe::App for App {
             self.last_save = now;
             self.save_cfg();
         }
-        if connected && !self.was_connected {
+        if connected && !prev_connected {
             self.connected_since = Some(now);
         }
-        if !connected && self.was_connected {
+        if !connected && prev_connected {
             // only real sessions refresh grace; brief menu flaps must not keep pill alive forever
             if self.connected_since.is_some_and(|t| now.duration_since(t) >= Duration::from_secs(2)) {
                 self.visible_until = now + Duration::from_secs(3);
             }
             self.connected_since = None;
         }
-        self.was_connected = connected;
         // auto-hide by drawing nothing: window never moves, so it always reappears next frame on track.
-        // (Off-screen parking was tried §18-32: restore unreliable under game occlusion — reverted.)
         let stale = now.duration_since(self.last_data_at) > Duration::from_secs(3);
         let desired_hidden = self.autohide && now > self.visible_until && (!connected || stale);
-        self.is_hidden = desired_hidden;
         if desired_hidden {
             return;
         }
@@ -637,8 +624,7 @@ impl eframe::App for App {
                         seg(i - 1, i);
                     }
                 } else if !connected {
-                    let msg = if mapping_open { "LMU FOUND · DRIVE TO START" } else { "WAITING FOR LMU" };
-                    txt(p, trace.center(), msg, rect.height() * 0.11, Color32::from_rgb(150, 150, 155));
+                    txt(p, trace.center(), "WAITING FOR LMU", rect.height() * 0.11, Color32::from_rgb(150, 150, 155));
                 }
                 // vertical bars, leftmost first: FFB, brake, throttle
                 let bar_w = rect.height() * 0.12;
@@ -698,7 +684,7 @@ impl eframe::App for App {
                 // steering wheel image, rotated by steering (2 triangles, cheap)
                 let wc = Pos2::new(rect.max.x - rect.height() / 2.0, cy);
                 let wr = rect.height() * 0.34;
-                if let Some(tex) = &self.wheel {
+                let tex = &self.wheel;
                     let rot = cur.steering * 2.2;
                     let (sin, cos) = rot.sin_cos();
                     let corners = [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
@@ -717,7 +703,6 @@ impl eframe::App for App {
                         vertices,
                         texture_id: tex.id(),
                     }));
-                }
             });
     }
 }
@@ -778,7 +763,7 @@ fn main() -> eframe::Result<()> {
             let s2 = shared.clone();
             let rctx = cc.egui_ctx.clone();
             std::thread::spawn(move || reader(s2, rctx));
-            Ok(Box::new(App::new(shared, Some(wheel), cfg.locked, cfg.scale_idx, cfg.autohide, cfg.opacity as f32 / 100.0)))
+            Ok(Box::new(App::new(shared, wheel, cfg.locked, cfg.scale_idx, cfg.autohide, cfg.opacity as f32 / 100.0)))
         }),
     )
 }
