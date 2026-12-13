@@ -265,6 +265,13 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Verified by screenshot (autohide off, WAITING state): trace well clearly separated from pill body.
 - Build: release PASS; config restored after test.
 
+### 41. Trace redesign corrected per reference (change 1 redo) (2026-12-13)
+- §40 strips/stroke rejected by owner ("very wrong"). Reference shows seamless near-black trace area (same darkness as bar tracks) with thick bright neon lines.
+- Fix: removed green/red hint strips + inner stroke; trace fill flat (14,14,16 @245). Shared GREEN/RED consts brightened to neon (0,230,80)/(255,45,45) — lines AND bar fills now match reference colors. Stroke width 2.5→3.5.
+- Not copied from reference: semicircle cap (rectangle stays per §39), their wheel photo, delta/ghost traces, striped bar fill texture.
+- Verified by screenshot (WAITING state): seamless dark trace, no strips. Line brightness needs live LMU check.
+- Build: release PASS; config restored after test.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
