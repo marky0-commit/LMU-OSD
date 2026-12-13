@@ -10,7 +10,7 @@ Status: **work in progress** — no releases yet.
 
 - Compact horizontal HUD pill (frameless, transparent, always-on-top,
   click-through): scrolling throttle/brake trace (brake turns yellow while
-  ABS is actively intervening), FFB / brake / throttle bars, gear + speed,
+  ABS is actively intervening), brake / throttle bars, gear + speed,
   steering-wheel icon.
 - Reads `LMU_Data` shared memory in a background thread at 60Hz under the
   SDK spin-lock; graceful waiting state when LMU is not running.
@@ -44,7 +44,7 @@ stays portable — copy it anywhere and settings travel with it.
    overflow in the taskbar tray area).
 2. Start Le Mans Ultimate (borderless/windowed recommended so the overlay
    can composite on top), enter a session and drive — the pill shows live
-   trace, pedals/FFB, gear and speed.
+   trace, pedals, gear and speed.
 3. The pill auto-hides off-track (menu/desktop) and returns when driving.
    Drag it into place while unlocked (uncheck "Locked" in settings).
 

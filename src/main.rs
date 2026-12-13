@@ -74,7 +74,7 @@ struct Vehicle {
     filtered_brake: f64,        // 428
     filtered_steering: f64,     // 436
     filtered_clutch: f64,       // 444
-    steering_shaft_torque: f64, // 452 Nm, signed
+    steering_shaft_torque: f64, // 452 Nm (layout only, unused)
     _unused4: [u8; 286],        // 460..746
     abs_active: u8,             // 746
     _suffix: [u8; 1_141],       // ..1888
@@ -92,7 +92,6 @@ const _: () = assert!(std::mem::size_of::<Vehicle>() == VEHICLE_SIZE);
 struct Sample {
     throttle: f32,
     brake: f32,
-    ffb: f32, // 0..1 smoothed |torque|
     steering: f32,
     abs_active: bool,
     gear: i32,
@@ -258,7 +257,6 @@ impl Drop for Mapping {
 
 fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
     let mut last_elapsed: Option<u64> = None;
-    let mut ffb_smooth: f32;
     loop {
         let Some(mut map) = Mapping::open() else {
             {
@@ -268,7 +266,6 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
             std::thread::sleep(Duration::from_millis(500));
             continue;
         };
-        ffb_smooth = 0.0;
         let mut ticks = 0u32;
         let mut none_streak = 0u32;
         loop {
@@ -292,15 +289,9 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
                     if valid {
                     // shortcut: unfiltered pedals = driver input trace; filtered_* are TC/ABS-applied values.
                     // upgrade: add toggle to trace filtered instead.
-                    // shortcut: FFB bar = |torque| / 12 Nm, EMA-smoothed; scale saturates on strong FFB.
-                    // upgrade: adaptive peak normalization once live range known.
-                    let tq = v.steering_shaft_torque;
-                    let mag = if tq.is_finite() { (tq.abs() / 12.0).clamp(0.0, 1.0) as f32 } else { 0.0 };
-                    ffb_smooth += (mag - ffb_smooth) * 0.35;
                     let s = Sample {
                         throttle: pedal(v.unfiltered_throttle),
                         brake: pedal(v.unfiltered_brake),
-                        ffb: ffb_smooth,
                         // normalized filtered steering -1..1 drives wheel rotation; LMU struct has no arm-angle field.
                         steering: steer(v.filtered_steering),
                         abs_active: v.abs_active != 0,
@@ -360,7 +351,6 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
 const GREEN: Color32 = Color32::from_rgb(46, 204, 113);
 const RED: Color32 = Color32::from_rgb(231, 76, 60);
 const YELLOW: Color32 = Color32::from_rgb(241, 196, 15);
-const FFB_C: Color32 = Color32::from_rgb(79, 163, 224);
 const TRACK_C: Color32 = Color32::from_rgb(44, 44, 48);
 
 struct App {
@@ -718,11 +708,11 @@ impl eframe::App for App {
                     }
                 }
 
-                // layout: trace | F/B/T vertical bars | gear+speed | wheel icon
+                // layout: trace | B/T vertical bars | gear+speed | wheel icon
                 let cy = rect.center().y;
                 let trace = Rect::from_min_max(
                     Pos2::new(rect.min.x + 6.0, rect.min.y + 6.0),
-                    Pos2::new(rect.min.x + 6.0 + rect.width() * 0.465, rect.max.y - 6.0),
+                    Pos2::new(rect.min.x + 6.0 + rect.width() * 0.495, rect.max.y - 6.0),
                 );
                 // canvas matches bar tracks; lines keep original pedal colors
                 p.rect_filled(trace, Rounding::ZERO, TRACK_C);
@@ -802,20 +792,19 @@ impl eframe::App for App {
                 } else if !connected {
                     txt(p, trace.center(), "WAITING FOR LMU", rect.height() * 0.11, Color32::from_rgb(150, 150, 155));
                 }
-                // vertical bars, leftmost first: FFB, brake, throttle
-                let bar_w = rect.height() * 0.12;
-                let gap = rect.height() * 0.09;
-                let total = 3.0 * bar_w + 2.0 * gap;
+                // vertical bars: brake, throttle — thick and close together (numbers only, no letters)
+                let bar_w = rect.height() * 0.18;
+                let gap = rect.height() * 0.05;
+                let total = 2.0 * bar_w + gap;
                 let bx0 = trace.max.x + 6.0;
-                let bar_top = rect.min.y + rect.height() * 0.20;
-                let bar_h = rect.height() * 0.60;
+                let bar_top = rect.min.y + rect.height() * 0.18;
+                let bar_h = rect.height() * 0.64;
                 let bars = [
-                    (cur.ffb, FFB_C, "F"),
-                    (cur.brake, if cur.abs_active { YELLOW } else { RED }, "B"),
-                    (cur.throttle, GREEN, "T"),
+                    (cur.brake, if cur.abs_active { YELLOW } else { RED }),
+                    (cur.throttle, GREEN),
                 ];
                 let dim_c = Color32::from_rgb(120, 120, 125);
-                for (i, (v, color, label)) in bars.iter().enumerate() {
+                for (i, (v, color)) in bars.iter().enumerate() {
                     let x = bx0 + i as f32 * (bar_w + gap);
                     txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c });
                     let track = Rect::from_min_size(Pos2::new(x, bar_top), Vec2::new(bar_w, bar_h));
@@ -828,7 +817,6 @@ impl eframe::App for App {
                         );
                         p.rect_filled(fill, Rounding::ZERO, *color);
                     }
-                    txt(p, Pos2::new(x + bar_w / 2.0, bar_top + bar_h + rect.height() * 0.09), label, rect.height() * 0.09, Color32::from_rgb(140, 140, 145));
                 }
 
                 // gear + speed (horizontal, right of bars)

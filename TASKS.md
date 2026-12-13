@@ -278,6 +278,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Verified by screenshot: canvas grey panel distinct from pill, no strips. Line smoothness needs live LMU check.
 - Build: clippy clean, release PASS; config restored after test.
 
+### 43. Remove FFB bar; thick close B/T bars, no letters (change 2) (2026-12-13)
+- FFB removed everywhere: bar, `Sample.ffb`, reader torque smoothing, `FFB_C` const, README/PLAN mentions. Torque struct field kept as layout-only (offset to ABS @746).
+- Bars now Brake + Throttle only: thicker (0.18×height, was 0.12), close gap (0.05×height), taller (0.64). F/B/T letters removed; percentage numbers above kept.
+- Trace widened into freed space (0.465→0.495 of width). Everything else unchanged.
+- Verified by screenshot: 2 thick close bars, numbers only, no labels. Build: clippy clean, release PASS; config restored.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.

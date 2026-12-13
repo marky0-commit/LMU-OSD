@@ -10,7 +10,7 @@ Status: **working, private repo, no release.** `TASKS.md` = history log. `PRIORI
 
 ## Next queue (priority order)
 
-1. **Live verification leftovers** (owner in LMU): FFB bar saturation at 12 Nm scale; GPU/CPU numbers while driving vs PRIORITIES budgets.
+1. **Live verification leftovers** (owner in LMU): GPU/CPU numbers while driving vs PRIORITIES budgets.
 2. **ABS/TC active labels** — tiny `ABS`/`TC` indicators fed by `abs_active` @746 / `tc_active` @747. Only if owner approves.
 3. **Trace source toggle** — unfiltered (feet) vs filtered (applied). Only if owner approves.
 4. **Release prep (only when owner says go)**: version bump, README screenshots, tag `v0.1.0`, GitHub release with the single exe.
@@ -18,7 +18,6 @@ Status: **working, private repo, no release.** `TASKS.md` = history log. `PRIORI
 ## Known limits (accepted)
 
 - Exclusive fullscreen may hide overlay — use borderless/windowed.
-- FFB scale fixed 12 Nm (may saturate; rescale after live data).
 - Scale presets only (no free resize); pill restores to saved position.
 
 ## Parked / rejected
