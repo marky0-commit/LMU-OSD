@@ -719,7 +719,7 @@ impl eframe::App for App {
                 for f in [0.25f32, 0.5, 0.75] {
                     let y = trace.bottom() - f * trace.height();
                     p.line_segment(
-                        [Pos2::new(trace.min.x + 4.0, y), Pos2::new(trace.max.x - 4.0, y)],
+                        [Pos2::new(trace.min.x, y), Pos2::new(trace.max.x, y)],
                         Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 22)),
                     );
                 }
@@ -754,7 +754,7 @@ impl eframe::App for App {
                             out.push(Pos2::new(q.x.clamp(trace.min.x, trace.max.x), q.y.clamp(trace.min.y, trace.max.y)));
                         }
                     };
-                    let valid_seg = |a: usize, b: usize| history[b].t - history[a].t <= 0.5 && t_latest - history[b].t <= window;
+                    let valid_seg = |a: usize, b: usize| (history[b].t - history[a].t <= 0.5 || b == last_smooth) && t_latest - history[b].t <= window;
                     let mut thr: Vec<Pos2> = Vec::new();
                     let mut brk: Vec<Pos2> = Vec::new();
                     for i in 1..history.len() {

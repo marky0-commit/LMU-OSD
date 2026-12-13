@@ -293,6 +293,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Removed/fixed: PLAN.md stale F/B/T + semicircle-region lines; TASKS Pending list superseded by PLAN.md pointer; settings viewport id renamed `lmu-settings`→`settings`. No code behavior changes beyond that.
 - Verified: release build PASS, smoke screenshot identical composition (rectangle pill, grey trace canvas, 2 bars + numbers, wheel). `target/debug` + test debug log removed; user config restored.
 
+### 46. Trace reaches right edge; gridlines edge-to-edge (2026-12-13)
+- Bug: trace lines stopped ~1s of width short of canvas right edge. Cause: final segment skipped when its dt>0.5s (gap-break rule), truncating line before latest point at edge.
+- Fix: final segment (`b == last`) always valid → line reaches right edge; mid-trace gaps still break. Gridlines now span full canvas width (was inset 4px each side).
+- Verified by screenshot: gridlines edge-to-edge. Endpoint needs live data check. Build: release PASS; config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
