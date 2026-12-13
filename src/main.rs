@@ -798,7 +798,7 @@ impl eframe::App for App {
                 let total = 2.0 * bar_w + gap;
                 let bx0 = trace.max.x + 6.0;
                 let bar_top = rect.min.y + rect.height() * 0.18;
-                let bar_h = rect.height() * 0.64;
+                let bar_h = trace.max.y - bar_top; // bottom level with trace/graph bottom
                 let bars = [
                     (cur.brake, if cur.abs_active { YELLOW } else { RED }),
                     (cur.throttle, GREEN),

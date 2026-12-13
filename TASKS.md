@@ -284,6 +284,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Trace widened into freed space (0.465→0.495 of width). Everything else unchanged.
 - Verified by screenshot: 2 thick close bars, numbers only, no labels. Build: clippy clean, release PASS; config restored.
 
+### 44. Bars level with graph bottom (2026-12-13)
+- Bars floated ~12px above trace bottom (`bar_h=0.64h` ended at 82% height vs trace bottom 94%). Fixed: `bar_h = trace.max.y - bar_top` — bar bottoms exactly level with graph bottom at every scale.
+- Verified by screenshot: B/T bar bottoms align with trace box bottom. Build: release PASS; config restored.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
