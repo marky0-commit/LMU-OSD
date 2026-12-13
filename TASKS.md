@@ -232,6 +232,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Local repo init on `main`, first commit: project files only (`Cargo.toml`, `Cargo.lock`, `src/`, `assets/wheel.rgba`, `TASKS.md`, `.gitignore`). Vault files (`.obsidian/`, `Welcome.md`) and `target/` excluded.
 - GitHub push pending user: create empty **private** repo `lmu-telemetry-overlay`, then `git remote add origin <url>` + `git push -u origin main`. No release (WIP).
 
+### 35. Pushed to GitHub (2026-12-13)
+- Private repo `marky0-commit/lmu-telemetry-overlay`, branch `main` tracking `origin/main`.
+- Commits: `feat: LMU telemetry overlay (WIP)`, `docs: add README and MIT license` (MIT, © Mark Harvey Dolera).
+- No release published (WIP); `.gitignore` present (target/, vault files, configs/logs excluded).
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
