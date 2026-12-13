@@ -1,0 +1,245 @@
+# LMU Telemetry Overlay — Task Log
+
+Project: ultra-lightweight Rust (`eframe`/`egui` + `windows-sys`) Windows overlay for Le Mans Ultimate (`LMU_Data` shared memory). No WebView.
+Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/codegen-units=1/strip`).
+
+## Performance Target (must hit)
+- RAM: ~50 MB (Task Manager). Baseline seen: 52.9 MB ✓.
+- CPU idle (WAITING/no LMU): <1% Task Manager. CPU driving: low single-digit %.
+- GPU idle: ~0%. GPU driving: as low as possible (live check pending).
+- Honest limit: literal 0% CPU/GPU impossible while animating a live trace; target = near-zero idle, capped 30 fps driving, repaint only on new telemetry samples.
+- Baseline before fix (user screenshot 2026-12-13): 9.9% CPU, 57.9% GPU 3D, 52.9 MB — caused by unconditional 60 fps repaint.
+
+## Done
+
+### 1. Initial build (2026-12-13)
+- Created `Cargo.toml` (`eframe 0.29`, `windows-sys 0.59`) + `src\main.rs`.
+- Exact struct mapping `#[repr(C, packed(4))]`: telemetry @128464, vehicle 1888 B; offsets compile-asserted (`local_vel` 184, `gear` 352, throttle 388, filtered steering 436, `abs_active` 746).
+- No header was attached in workspace: offsets cross-checked vs kerb + lmu-shared-memory (LMU 1.4.2 x64 SDK). ABS-active @746 ≠ ABS setting @756.
+- Reader thread 60 Hz: spin-lock copy, 300-sample ring buffer (~5 s), player-index lookup, graceful WAITING state when LMU absent.
+- HUD v1: left `TELEMETRY` bar, throttle/brake trace (brake yellow on ABS-active segments), clutch/brake/throttle bars, steering-ring + gear/kph/speed gauge.
+- Window: frameless, transparent, always-on-top, click-through default; `F9` toggles lock, drag bar when unlocked, `End` quits.
+- Build: `cargo check` PASS zero warnings; `cargo build --release` PASS.
+
+### 2. Test instructions taught (2026-12-13)
+- Run exe → `WAITING FOR LMU`; start LMU, drive on track → live values.
+- Checks: throttle/brake trace+bars, ABS yellow under hard braking, gear/speed plausibility, steering direction, quit/move controls.
+- Live test itself left to user (instruction: do not launch LMU/simulate session).
+
+### 3. Improvement suggestions proposed, NOT implemented (2026-12-13)
+- Persist position + lock state (config file)
+- Auto-hide when not on track (menu/garage/replay)
+- Scale presets S/M/L (DPI/resolution)
+- Position presets (top-left/top-center/bottom-center hotkeys)
+- `ABS`/`TC` active labels + setting level display
+- Trace source toggle: unfiltered (driver) vs filtered (applied)
+- Opacity dim/slider
+- Remappable hotkeys (`F9`/`End` may clash with LMU)
+- mph unit toggle
+- Explicitly skipped scope: lap delta, tyres, fuel, standings
+
+### 4. Minimal redesign + clutch → FFB (2026-12-13)
+- Removed left bar/red accent/rotated `TELEMETRY` text; trace starts at pill edge, wider.
+- Clutch bar replaced by FFB bar (blue, `F`; bar order B/T/F).
+- FFB source: `steering_shaft_torque` @452 Nm (new field + assert). Display: `|torque|/12 Nm` → 0–100%, EMA-smoothed, magnitude only (no sign).
+- Drag: anywhere on pill when unlocked (no handle).
+- Build: `cargo check` PASS zero warnings; `cargo build --release` PASS, 3.61 MB.
+
+### 5. Performance fix (2026-12-13)
+- Cause: `request_repaint_after(16ms)` every frame = permanent 60 fps egui+glow redraw, even idle/no new data.
+- Fix: repaint only when telemetry `elapsed` changes (sample carries `elapsed_bits`); driving capped 30 fps, connected-idle heartbeat 200 ms, disconnected 500 ms.
+- Fix: trace draws every 2nd sample (half segments); egui feathering (AA) disabled.
+- Measured idle (overlay alone, no LMU, 8–10 s windows): 0.4–0.8% CPU Task-Manager-style, ~89 MB working set (TM private ~53 MB). GPU driving % unverified — needs live LMU check by user.
+- Build: `cargo check` PASS, `cargo build --release` PASS, 3.61 MB.
+
+### 6. Reference-style redesign (2026-12-13)
+- User tested live in LMU: works, incl. LMU fullscreen (borderless implementation).
+- New slim pill 540×80, reference look: left = 3 stacked segmented horizontal bars (18 segments each), order top→bottom FFB (blue) / Brake (red, yellow on ABS) / Throttle (green), `F/B/T` labels; center = big gear (44px, yellow; R=red, N=white) + speed + `km/h`; right = steering-wheel icon (rim + 3 rotating spokes + hub).
+- Removed from UI: scrolling trace graph, vertical pedal bars, % numbers, circle gauge. Reader/history buffer kept in code (unused by UI now), no per-frame history clone anymore.
+- FFB kept: costs nothing extra (same vehicle copy, 18 rects). Order changed to FFB first per user request.
+- Perf: `cargo check` PASS zero warnings; release PASS 3.60 MB; idle smoke (no LMU, 8 s): 0.00% TM CPU. Driving repaint logic unchanged (new-sample only, 30 fps cap).
+
+### 7. Correction — segmented redesign rejected, reverted (2026-12-13)
+- User rejected §6 segmented bars ("abomination"). Clarified reference = original layout + new right side.
+- Restored: left scrolling trace (throttle green / brake red, yellow on ABS-active segments, gridlines), middle vertical bars with % above + letter below, order left→right FFB / Brake / Throttle.
+- Kept from reference: horizontal gear (big, yellow; R red, N white) + speed/`km/h` beside it (no circle gauge), steering-wheel icon far right (rim + 3 rotating spokes + hub, rotation = steering ×2.2 rad).
+- Pill back to 560×110. Perf logic unchanged (new-sample repaint, 33 ms driving cap, every-2nd trace point).
+- Build: `cargo check` PASS zero warnings; release PASS 3.61 MB; idle smoke 0.38% TM CPU (8 s, no LMU).
+
+### 8. Boxy + compact + wheel image (2026-12-13)
+- All corners square (`Rounding::ZERO`): outer pill, trace box, pedal bars. No curved edges.
+- Compact pill 520×88 (was 560×110): trace narrower/shorter, tighter gaps, gear 36px.
+- Wheel: user-supplied ship-wheel PNG processed to `assets\wheel.rgba` (160×160 RGBA, box-averaged downscale, grey background chroma-keyed transparent, embedded via `include_bytes!`, zero new dependencies). Drawn as one rotated textured mesh (2 triangles), rotation = steering ×2.2 rad. Red top marker shows rotation.
+- Build: `cargo check` PASS zero warnings; release PASS 3.71 MB (asset +100 KB, still <5 MB target); idle smoke runs without crash (texture load OK), CPU ~0–1.2% TM noisy.
+
+### 9. Packed compact layout + new wheel + detection diagnostic (2026-12-13)
+- User: telemetry did not detect LMU; wheel too far right, space wasted left; elements must sit side-by-side close (reference image).
+- Detection: reader unchanged (worked in user's live test before). Likely cause = LMU in menu/no player session (`player_present=0` → no values by design). Added diagnostic: `mapping_open` state in shared memory; trace shows `WAITING FOR LMU` (no mapping) vs `LMU FOUND · DRIVE TO START` (mapping open, no player yet) vs live data.
+- Layout packed to 408×84: trace 200px, bars w12/gap9 at +6px, gear +24px, speed +32px, wheel center right−34 r25. No dead space left/right.
+- Wheel image replaced with user's new ship-wheel PNG (512² → same 160² RGBA pipeline, `assets\wheel.rgba` overwritten).
+- Build: `cargo check` PASS zero warnings; release PASS 3.71 MB; idle smoke stable (CPU noisy 0–3% TM across runs).
+
+### 10. Wheel artifact fix + bigger wheel + semicircular right end (2026-12-13)
+- User screenshot: wheel tiny/muddy at far right. Requests: fix artifact, bigger wheel, right end semicircular cap at wheel.
+- Asset regenerated 256×256 with soft alpha keying (alpha by distance to grey bg: ≤25 transparent, ≥70 opaque, linear between) — kills grey fringe/halo from hard binary key. Exe 3.86 MB.
+- Pill 430×100. Right corners radius = height/2 (semicircle cap, left corners stay square). Wheel centered on cap circle (max.x − height/2), texture half-size 36 (was 25).
+- Build: `cargo check` PASS zero warnings; release PASS; idle smoke stable (no crash).
+
+### 11. Wheel artifact removed properly (2026-12-13)
+- User screenshot: grey texture smears still visible around wheel (soft-alpha keying kept noisy grey pixels partly opaque).
+- Re-keyed asset binary/wide: pixel transparent iff greyish (`max−min < 40`) and mid-value (`35 < R < 245`); white/black/red wheel pixels untouched. Result: 53.5% transparent at 256², hub white and red top marker verified intact.
+- Rebuilt release 3.86 MB, idle smoke stable.
+
+### 12. Wheel detached-handle artifact + GPU 2% while driving (2026-12-13)
+- White dash right of wheel = 3-o'clock handle tip. Cause: black outline pixels blend into black pill, so white tip looks detached from rim.
+- Asset v3: black/dark outline pixels (`min < 80`, greyish) recolored white — wheel becomes clean white silhouette (+ red marker kept), handles connect to rim. Grey bg still transparent (49%).
+- GPU: user measured 2% while driving (down from 58% baseline). Driving repaint cap lowered 30→20 fps. Literal 0% GPU impossible while trace animates (window must composite each changed frame); idle remains ~0%.
+- Build: release PASS 3.86 MB, idle smoke stable.
+
+### 13. Revert silhouette wheel + remove dotted cap stroke + 30fps smooth (2026-12-13)
+- User: §12 white-silhouette wheel "ruined it". Reverted asset to §11 binary-key version (black outline/detail kept, 35070/65536 transparent — identical count).
+- Real "white on right side" artifact in user screenshot: pill outline stroke. 1px stroke on semicircular cap tessellates into dotted white arc segments (feathering off). Removed pill stroke entirely; fill only.
+- Smoothness priority per user: driving repaint cap restored 20→30 fps (33 ms). User-measured GPU at 30fps was ~2% — accepted balance smooth/perf. Still repaint-only-on-new-sample, idle heartbeat unchanged.
+- Build: release PASS 3.86 MB, smoke stable.
+
+### 14. Trace consistency fix — trace only (2026-12-13)
+- Cause: trace x-axis was sample-index based. LMU frame-rate/poll jitter warped horizontal time scaling (stretched/compressed segments).
+- Fix (trace only): samples carry game `elapsed` seconds (`Sample.t`); trace x = true time, latest at right edge, 5 s window. Segments skipped across >0.5 s gaps (pause) and off-window. History cleared when elapsed goes backwards (session restart).
+- Untouched: wheel, bars, gear/speed, pill, hotkeys, repaint caps, reader poll rate.
+- Build: `cargo check` PASS zero warnings; release PASS 3.86 MB; smoke stable.
+
+### 15. Trace jumps + ABS flicker fix — trace path only (2026-12-13)
+- Symptoms (user): trace line jumps up/down erratically; ABS yellow sometimes appears, sometimes gone.
+- Causes: (a) lock spin budget 200 too brief → dropped samples under contention; (b) lock mapping opened only once at connect — if LMU creates it after `LMU_Data`, reads stayed unlocked forever → torn f64 halves clamped to 0/1 spikes, ABS byte from adjacent frame; (c) drawing every 2nd point skipped single-sample ABS pulses.
+- Fixes: spin 200→5000; retry-open lock mapping every poll while missing (`try_open_lock`); reject out-of-range samples (pedals/steering/gear/elapsed) instead of clamping garbage; draw every sample segment (≤300 lines, still trivial); `connected` no longer flickers off on single busy reads (30-miss streak).
+- Untouched: wheel, bars rendering, gear/speed, pill, hotkeys, time-based x from §14.
+- Build: `cargo check` PASS zero warnings; release PASS.
+
+### 16. Next round: persist + auto-hide + scale presets + trace smoothing (2026-12-13)
+- Persist: `%APPDATA%\lmu-telemetry-overlay\config.txt` (x, y, locked, scale). Saved on drag-end (1s throttle), F9/lock toggle, scale change, and `on_exit`. Loaded at startup (position, passthrough state, size). Smoke-verified file creation (test config cleaned up after).
+- Auto-hide: while locked and off-track (`!connected`), pill draws nothing (transparent) after 3s grace on launch/session-end. Wakes instantly on new sample (session start) or F9 unlock. Hotkeys/heartbeat keep running while hidden.
+- Scale: `+`/`-` (top-row or numpad) cycles 0.85 / 1.0 / 1.2 via `InnerSize`. Layout made proportional to rect (identical metrics at 1.0×), so all scales keep semicircle cap/wheel alignment.
+- Trace smoothing (draw-only): 3-point weighted average for throttle/brake trace points; bars/values/ABS coloring untouched. User reported remaining flicker tolerable ("traces area intact").
+- Build: `cargo check` PASS zero warnings; release PASS 3.87 MB; smoke stable.
+
+### 17. Black bar after auto-hide — real fix (2026-12-13)
+- Root cause: auto-hide required `locked=true`. Persisted unlocked state (user unlocked to drag in earlier session) → pill never hid off-track, sat as empty black bar in menu/desktop.
+- Fix: auto-hide whenever off-track past grace, regardless of lock. F9-unlock grants fresh 3s grace (drag window off-track; while driving pill never hides).
+- Tried & reverted: `ViewportCommand::Visible(false)` — egui 0.29 glow renders opaque BLACK window instead of hiding (reproduced). Draw-nothing (transparent frames) kept; verified by screenshot capture of own window: hidden state = clean desktop, no bar.
+- Reader now holds egui `Context` clone and `request_repaint()`s on connect edge (instant unhide at session start; 500ms heartbeat is backstop).
+- Test configs created by smoke launches cleaned up; next launch starts from defaults (locked, scale 1.0).
+- Build: release PASS. Synthetic-key F9 test in harness did not register (unreliable keybd_event) — real-key wake unverified by harness, user to confirm.
+
+### 18. Black bar leftover — offscreen park fix (2026-12-13)
+- User screenshot: pure black rectangle left at pill spot after auto-hide (game occlusion → stale redirected surface; draw-nothing presents are discarded while exclusive/borderless game covers window).
+- `Visible(false)` and raw `ShowWindow(SW_HIDE)` both fail in egui 0.29 glow (window re-shown black by winit sync — reproduced).
+- Fix: park window off-screen via `SetWindowPos(-30000,-30000, SWP_NOSIZE|SWP_NOZORDER)` on hide edge; restore to saved logical pos × pixels_per_point on wake. Nothing on screen = nothing stale.
+- Wake paths: reader thread polls F9/End every 10–16ms in ALL loops (incl. LMU-closed retry) and `request_repaint()`s on edges; connect edge also repaints. Update hotkeys then restore.
+- Verified with capture harness (own window screenshots): hidden = clean desktop at old spot, no bar; synthetic F9 → pill restored at original position. Test config cleaned.
+- Config-exe question: separate settings exe rejected — single exe + `%APPDATA%` config.txt + hotkeys is enough; GUI settings panel inside overlay possible later if wanted.
+
+### 19. Pill stuck visible in menu (grace flap reset) + region attempt reverted (2026-12-13)
+- User screenshot: pill still visible as black bar in WAITING/unlocked state after §18 fix.
+- Diagnosis: menu connect flapping (brief `player_present` bursts) refreshed the 3s hide grace on every disconnect → pill never hid in menu. Corner transparency verified locally (pixels = background), so bar was the pill itself, not corners.
+- Fix: grace refreshes only after sustained sessions (≥2s connected); brief flaps don't extend it. Any F9 toggle refreshes grace (pill shows 3s, then hides off-track).
+- Also tried Win32 window-region clipping for corners: broke rendering (window invisible — layered-window/region conflict). Reverted completely, GDI feature removed.
+- Verified via capture harness: hidden = clean desktop; synthetic F9 (scancode) → pill restored. Build: release PASS. Note: one stale instance was closed to rebuild (exe locked).
+
+### 20. Settings exe + live reload + semicircle region + resize fixes (2026-12-13)
+- Separate settings exe `lmu-settings.exe` (`src/bin/settings.rs`, shared config in new `src/lib.rs`): size Small/Normal/Large, locked, auto-hide, opacity slider, position reset, Launch/Quit overlay buttons. Writes shared `config.txt`; overlay live-reloads within ~1s (mtime poll) and applies lock/scale/opacity/autohide without restart.
+- Config extended: `autohide` (default on), `opacity` % (default 100, pill fill alpha).
+- Semicircle: OS window region (rect + ellipse union, reapplied on resize) — corners are clipped by DWM window shape itself, no alpha-corner bars in-game or captures. Earlier "region breaks rendering" conclusion was mistimed screenshots; verified pill renders with region.
+- Resize: any scale change (hotkey or settings) refreshes 3s grace so pill doesn't vanish mid-adjust; speed/wheel spacing tightened at small scale (sx offset, wheel 0.34h).
+- Hide/restore: physical hide coords stored at hide time (DPI-safe); harness restore lands within ~30px of original (minor offset noted).
+- Build: both exes release PASS (overlay 3.88 MB, settings 3.91 MB); settings smoke launches OK; test config cleaned (defaults next launch).
+
+### 21. No console window (settings) + pill shows on launch (2026-12-13)
+- Settings exe lacked `windows_subsystem` → console window on open. Added `#![windows_subsystem = "windows"]`; tasklist/taskkill subprocesses now `CREATE_NO_WINDOW` (no flashes).
+- Launch visibility: auto-hide now requires `ever_connected` (first real session). Fresh launch always shows pill until first drive + session end; only then does off-track parking arm. Verified: pill visible 7s after launch with LMU closed, semicircle cap + transparent corners over bright background.
+- Test configs cleaned; next launch defaults (locked, normal scale, autohide on, opacity 100).
+
+### 22. Remove yellow hint + all hotkeys (settings exe only) (2026-12-13)
+- Removed: yellow hint text, `F9` lock toggle, `End` quit, `+/-` scale hotkeys — from overlay update, reader wake-polling, and settings-exe-adjacent code. VK consts/imports/fields deleted.
+- Control now solely via `lmu-settings.exe` (live reload ~1s): lock, scale, autohide, opacity, position reset, Launch/Quit overlay. Any settings change refreshes pill grace (shows while configuring).
+- Dragging still works when unlocked via settings (drag-anywhere code unchanged). Quit via settings "Quit overlay".
+- Verified: unlocked screenshot shows pill with no hint text. Build: release PASS both exes.
+
+### 23. Portable config next to exes + real-time reload verified (2026-12-13)
+- Config moved: `lmu-overlay-config.txt` beside the exes (was `%APPDATA%`). Load falls back to legacy APPDATA file once for migration; all saves go portable. Both exes must stay in same folder.
+- Real-time reload verified empirically: overlay running, config rewritten scale=2/opacity=40 → window resized 430×100→516×120 and pill went translucent within ~1s, no restart.
+- Likely user-side cause of "no real-time change": stale pre-reload overlay instance still running (invisible when parked). Settings "Launch" now restarts overlay fresh (taskkill + spawn) instead of no-op when running.
+- Build: release PASS both exes. Test config cleaned.
+
+### 24. Opacity applies to trace too + autohide arms without session (2026-12-13)
+- Opacity bug: only outer pill fill scaled; trace box stayed alpha 220 (86% opaque) covering half the pill — 30% looked opaque. Trace fill now scales by same opacity factor.
+- Autohide bug: §21 `ever_connected` gate meant pill never hid until after first drive in that process. Removed gate: autohide arms from launch (3s grace, refreshed by any settings change). Verified: autohide=1, LMU closed → pill parked (absent) at 7s.
+- Build: release PASS. Test config cleaned.
+
+### 25. "Lower opacity = darker" explained (2026-12-13, no code change)
+- Opacity is alpha-blended over a near-black fill (18,18,20). Glass/slider math is correct on a normal composited desktop (verified §23: 40% over bright window = translucent).
+- In fullscreen game captures/Steam/GameBar screenshots, alpha is discarded and premultiplied values (fill × alpha) are shown on black — lower alpha → darker premultiplied result. Over very dark backgrounds it also looks darker (revealing darker bg than pill fill).
+- No blending change made: hacking compensation would break correct monitor compositing. User to judge on monitor, not captures.
+
+### 26. Duplicate instances → single-instance enforcement (2026-12-13)
+- User (borderless): opacity still ineffective, "another panel" visible. Diagnosis: multiple stacked overlay instances (direct exe launches accumulate; old instance on top ignores new settings/config, stacked alpha layers look darker).
+- Frame::none fill verified transparent in egui source — panel not culprit.
+- Fix: overlay kills other `lmu-telemetry-overlay.exe` PIDs at startup (`tasklist` CSV + `taskkill /PID`, CREATE_NO_WINDOW). Settings Launch already restarted all.
+- Verified: launch A, launch B → A killed, exactly 1 instance (B) alive.
+- If opacity still fails in LMU with single instance: next suspect = fullscreen flip compositing discarding alpha; workaround then = color compensation. User to retest single-instance first.
+
+### 27. Opacity fades whole widget + cleanup (2026-12-13)
+- Opacity bug: only pill/trace backgrounds faded; bars/text/wheel stayed full alpha → 30% vs 100% screenshots looked identical. Now every element scales alpha (trace lines, bars, numbers, labels, gear/speed, wheel tint, gridlines).
+- Note: screenshot/game-capture tools discard window alpha and show premultiplied values (dark at low opacity) — judge opacity on the monitor over a bright scene, where blending is correct (verified §23).
+- Cleanup: single-instance enforcement (§26) + killed leftover test instances (0 running), removed `target\debug`, test configs removed (next launch defaults).
+- Build: release PASS.
+
+### 28. Opacity via window-level layered alpha (2026-12-13)
+- Root cause of "opacity darkens instead of fading": per-pixel egui alpha is discarded/premultiplied by fullscreen-flip composition and screenshot paths; slider only darkened premultiplied values.
+- Fix: elements draw opaque again (per-element alpha reverted); opacity applied as WS_EX_LAYERED + `SetLayeredWindowAttributes(LWA_ALPHA)` — DWM blends the whole window over any surface including fullscreen games.
+- winit strips WS_EX_LAYERED each frame, so style+LWA are re-asserted every frame before paint (verified externally: layered bit set, alpha=76 at 30%).
+- Verified visually: 30% pill is ghosted, editor behind shows through; 100% unchanged.
+
+### 29. Menu auto-hide via telemetry staleness (2026-12-13)
+- Bug: in LMU main menu/garage a frozen player car keeps reporting (`connected=true`), so off-track hide never armed.
+- Fix: track last `elapsed`-change time in UI; telemetry stale >3s counts as off-track for auto-hide (parked off-screen as before). Session start/resume (elapsed advances) unparks within heartbeat.
+- Side effect: pausing >3s in-session also parks pill; resumes instantly on unpause.
+- Build: release PASS 3.89 MB; smoke stable. (One rebuild needed an instance kill — exe was locked by running overlay.)
+
+### 30. Unpark owned by reader thread (fullscreen occlusion) (2026-12-13)
+- Bug: pill parked in menu never reappeared on track. Cause: fullscreen game occludes overlay → egui UI pass stops → unpark code in `update()` never ran (heartbeat also suppressed).
+- Fix: park/restore moved to reader thread (`apply_park`): reader tracks elapsed freshness itself, parks/restores via `SetWindowPos` independent of UI passes. App mirrors `parked` from shared state and draws nothing while parked. Grace/autohide live in shared state (settings reload writes them).
+- Verified: desktop launch parks off-screen by reader at 6s (rect `-24000,-24000`). In-game unpark needs user test (reader restores on first advancing elapsed).
+- Build: release PASS. One rebuild required killing the running instance (exe locked).
+
+### 31. Correction: borderless, not fullscreen; restore forces topmost (2026-12-13)
+- User correction: LMU is borderless (not exclusive fullscreen). §30 occlusion diagnosis amended: reader-owned park/restore still valid (UI passes can stall off-screen), but likely in-game failure was restored window sitting behind borderless game in z-order.
+- Fix: reader restore now uses `HWND_TOPMOST` insert-after (was NOZORDER) — pill forced above game on unpark.
+- Note: capture2 F9-restore test no longer applies (hotkeys removed §22; restore triggers = session start or settings change).
+- Build: release PASS.
+
+### 32. Restore reliability: real-rect capture + retry + debug log (2026-12-13)
+- Debug log (`lmu-overlay-debug.log` beside exe) captured the bug live: `PARK ... hide_pos=None` — at park time the tracked position was missing (slow startup race), and old restore code silently marked unparked with no SetWindowPos call → window stayed off-screen forever.
+- Fixes: park captures real rect via `GetWindowRect` (fallback: tracked pos, filtered off-screen); restore falls back to (100,100) if no target; restore retries every loop until `SetWindowPos` succeeds (never clears parked on failure); App syncs egui `OuterPosition` on unpark edge.
+- Verified: park log now `hide_pos=Some((32,32)) got=1 ret=1`. In-game unpark still needs user test; send `lmu-overlay-debug.log` if it recurs.
+
+### 33. Revert off-screen parking; draw-nothing hide + grace-loop fix (2026-12-13)
+- User correction: LMU is borderless (not fullscreen); §30 reader-park diagnosis superseded. Off-screen parking (§18-32) removed entirely — window never moves to park, so reappearance on track is unconditional (next frame draws pill).
+- Found grace loop: periodic position saves (float jitter) rewrote config every ~1s → live-reload refreshed hide grace forever → pill could never hide (and confused earlier tests). Fixed: grace refreshes only on real setting value changes; position-save compare tolerant (>1px).
+- Hide = draw nothing (transparent frames, heartbeat continues). Verified: pill pixels = background at 6s off-track (window present but invisible).
+- Build: release PASS. In-game reappear needs user test (trivially next frame by construction).
+
+### 34. Git repo prepared (2026-12-13)
+- Local repo init on `main`, first commit: project files only (`Cargo.toml`, `Cargo.lock`, `src/`, `assets/wheel.rgba`, `TASKS.md`, `.gitignore`). Vault files (`.obsidian/`, `Welcome.md`) and `target/` excluded.
+- GitHub push pending user: create empty **private** repo `lmu-telemetry-overlay`, then `git remote add origin <url>` + `git push -u origin main`. No release (WIP).
+
+## Pending / Next
+- User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
+- User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
+- Then implement suggestion list (§3), priority: persist position+lock, auto-hide off-track, scale presets.
+- Known shortcuts in code (`shortcut:` comments): unfiltered pedals for trace; normalized steering for ring; FFB fixed 12 Nm scale; fixed 560×124 size, no resize.
+
+## Rules for every future task
+- Update this file after each task/change (append entry: date, done, files, build status, pending).
+- Mandatory post-work report in chat: files, summary, build status, ready-to-test notes.
+- Caveman ultra + ponytail full mode unless user says stop.
+- Never launch LMU or simulate live session; user tests live.
