@@ -20,7 +20,6 @@ use eframe::egui::{
 use windows_sys::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM},
-        Graphics::Gdi::{CombineRgn, CreateEllipticRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_OR},
         System::{
             Memory::{
                 MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, MEMORY_MAPPED_VIEW_ADDRESS,
@@ -382,7 +381,6 @@ struct App {
     forced_hidden: bool,
     cfg_mtime: Option<std::time::SystemTime>,
     cfg_check: std::time::Instant,
-    region_size: (i32, i32),
     applied_pct: u32,
     visible_until: std::time::Instant,
     connected_since: Option<std::time::Instant>,
@@ -409,7 +407,6 @@ impl App {
             is_hidden: false,
             cfg_mtime: std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok(),
             cfg_check: std::time::Instant::now(),
-            region_size: (0, 0),
             applied_pct: u32::MAX,
             visible_until: std::time::Instant::now() + Duration::from_secs(3),
             connected_since: None,
@@ -581,26 +578,6 @@ impl eframe::App for App {
                 }
             }
         }
-        // OS window region (rect + right semicircle): corners clipped by DWM, no alpha-corner bars in capture/game.
-        if !self.hwnd.is_null() {
-            let ppp = ctx.pixels_per_point();
-            if let Some(inner) = ctx.input(|i| i.viewport().inner_rect) {
-                let size = ((inner.width() * ppp) as i32, (inner.height() * ppp) as i32);
-                if size != self.region_size && size.0 > size.1 && size.1 > 0 {
-                    self.region_size = size;
-                    let (w, h) = size;
-                    unsafe {
-                        let left = CreateRectRgn(0, 0, w - h / 2, h);
-                        let cap = CreateEllipticRgn(w - h, 0, w, h);
-                        let rgn = CreateRectRgn(0, 0, 0, 0);
-                        CombineRgn(rgn, left, cap, RGN_OR);
-                        DeleteObject(left);
-                        DeleteObject(cap);
-                        SetWindowRgn(self.hwnd, rgn, 1);
-                    }
-                }
-            }
-        }
         let (history, latest, connected) = {
             let g = self.shared.lock().unwrap();
             (g.history.iter().copied().collect::<Vec<_>>(), g.latest, g.connected)
@@ -729,9 +706,8 @@ impl eframe::App for App {
                 let rect = ui.available_rect_before_wrap();
                 let p = ui.painter();
 
-                // outer pill: square left, semicircular right cap (wheel end)
-                let pill_r = Rounding { nw: 0.0, ne: rect.height() / 2.0, sw: 0.0, se: rect.height() / 2.0 };
-                p.rect_filled(rect, pill_r, Color32::from_rgba_unmultiplied(18, 18, 20, 242));
+                // outer pill: plain rectangle (semicircle cap removed — rectangle avoids shape/clip issues)
+                p.rect_filled(rect, Rounding::ZERO, Color32::from_rgba_unmultiplied(18, 18, 20, 242));
                 // no pill stroke: 1px arc stroke tessellates into dotted white dashes (feathering off)
 
                 // minimal: no handle/label. Drag anywhere on pill when unlocked.

@@ -254,6 +254,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Fix: persistent `applied_settings` snapshot diffed every frame; changes apply (passthrough, InnerSize, save) next frame regardless of pass order.
 - Build: clippy clean, release PASS, smoke alive. Config restored after test.
 
+### 39. Rectangle pill redesign (semicircle removed) (2026-12-13)
+- Owner request preceding feature work: plain rectangle pill instead of semicircular right cap.
+- Removed: semicircle rounding (square corners), Win32 window-region clipping code/field. Tray WNDCLASS still needs GDI feature (kept).
+- Everything else unchanged (wheel position/size, hide logic, opacity, tray, settings).
+- Build: clippy clean, release PASS, smoke alive, user config restored.
+
 ## Pending / Next
 - User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
 - User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
