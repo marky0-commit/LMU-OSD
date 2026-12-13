@@ -4,7 +4,7 @@ Status: **working, private repo, no release.** `TASKS.md` = history log. `PRIORI
 
 ## Now (verified working)
 
-- Overlay pill: trace (time-based, smoothed, ABS yellow), F/B/T bars, gear+speed, wheel icon. Semicircle cap via window region.
+- Overlay pill: trace (time-based, smoothed, ABS yellow), brake/throttle bars, gear+speed, wheel icon. Plain rectangle pill.
 - Settings window inside the overlay exe (tray → Settings): size / locked / auto-hide / opacity. Tray menu: Show/Hide, Settings, Quit. Single exe total.
 - Portable config beside exes (`lmu-overlay-config.txt`). Single-instance. Auto-hide off-track (draw-nothing, window never moves).
 

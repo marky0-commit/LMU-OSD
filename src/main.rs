@@ -871,7 +871,7 @@ impl eframe::App for App {
         if self.show_settings {
             let st_arc = self.settings.clone();
             ctx.show_viewport_deferred(
-                egui::ViewportId::from_hash_of("lmu-settings"),
+                egui::ViewportId::from_hash_of("settings"),
                 egui::ViewportBuilder::default()
                     .with_inner_size([340.0, 250.0])
                     .with_resizable(false)

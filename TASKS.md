@@ -288,11 +288,14 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Bars floated ~12px above trace bottom (`bar_h=0.64h` ended at 82% height vs trace bottom 94%). Fixed: `bar_h = trace.max.y - bar_top` — bar bottoms exactly level with graph bottom at every scale.
 - Verified by screenshot: B/T bar bottoms align with trace box bottom. Build: release PASS; config restored.
 
+### 45. Cleanup pass — verified nothing breaks (2026-12-13)
+- Audit: clippy clean before/after; grep for stale terms (FFB/F/B/T/semicircle/settings-exe) across src + README + PLAN.
+- Removed/fixed: PLAN.md stale F/B/T + semicircle-region lines; TASKS Pending list superseded by PLAN.md pointer; settings viewport id renamed `lmu-settings`→`settings`. No code behavior changes beyond that.
+- Verified: release build PASS, smoke screenshot identical composition (rectangle pill, grey trace canvas, 2 bars + numbers, wheel). `target/debug` + test debug log removed; user config restored.
+
 ## Pending / Next
-- User live test in LMU: FFB scale saturation (pinned 100% → rescale 12 Nm), ABS yellow only while intervening, steering sign, gear/speed sanity.
-- User live test perf: Task Manager while driving — CPU/GPU vs Performance Target above. Report numbers if over target.
-- Then implement suggestion list (§3), priority: persist position+lock, auto-hide off-track, scale presets.
-- Known shortcuts in code (`shortcut:` comments): unfiltered pedals for trace; normalized steering for ring; FFB fixed 12 Nm scale; fixed 560×124 size, no resize.
+- See `PLAN.md` (current plan, supersedes this list).
+- Live verification leftovers: driving perf numbers, trace smoothness in LMU.
 
 ## Rules for every future task
 - Update this file after each task/change (append entry: date, done, files, build status, pending).
