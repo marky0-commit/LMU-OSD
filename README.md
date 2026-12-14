@@ -56,6 +56,7 @@ stays portable — copy it anywhere and settings travel with it.
 | `src/lib.rs` | Shared portable config load/save |
 | `assets/wheel.rgba` | Embedded steering-wheel texture (256×256 RGBA) |
 | `TASKS.md` | Development task log |
+| `FEATURES.md` | Requested-but-unbuilt features (custom background / wheel image) |
 
 ## License
 

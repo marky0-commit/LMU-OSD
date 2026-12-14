@@ -1,0 +1,137 @@
+# FEATURES — requested, not built yet
+
+Aesthetic requests from the owner. This file is the spec/feasibility note; nothing
+here is implemented. `PRIORITIES.md` still governs: no heavy deps, exe < 5 MB,
+RAM ~50 MB, no behavior regressions.
+
+---
+
+## 1. Custom telemetry background image
+
+**Ask:** replace the flat pill background / graph canvas color with a user-chosen image.
+
+**Verdict: feasible.** The overlay already draws everything into one transparent,
+always-on-top window and the whole window is dimmed with Win32 `LWA_ALPHA`
+(`SetLayeredWindowAttributes`) every frame. Drawing a texture instead of a solid
+`rect_filled` changes one draw call; opacity, auto-hide, click-through, drag and
+30 fps repaint are untouched because they operate on the window, not on the fill.
+
+Current fills that would be covered by the image:
+
+| Element | Today |
+|---|---|
+| pill background | solid `rgb(18,18,20)` |
+| trace canvas | solid `TRACK_C` `rgb(44,44,48)` |
+| bar tracks | same `TRACK_C` |
+
+### Design questions (owner decides)
+
+1. **Scope:** whole pill behind everything, or only the trace canvas? Recommendation:
+   whole pill, with the trace canvas/background using the same image so there is one
+   look instead of two.
+2. **Image format:** this is the only real cost.
+3. **Dim amount:** text and the green/red trace need contrast over photos.
+
+### Format options
+
+| Option | File types | Extra exe | Effort | Notes |
+|---|---|---|---|---|
+| A. Raw RGBA beside exe | `.rgba` (headerless) | ~0 KB | tiny | same trick as `assets/wheel.rgba`; user must convert (irfanview/ffmpeg one-liner) |
+| B. BMP only | `.bmp` 24/32-bit | ~20–40 KB | small | Paint "Save as → 24-bit BMP" works; trivial parser, no dep |
+| C. Add `image` crate (png/jpg) | `.png`, `.jpg` | ~600–900 KB | medium | friendliest, but exe is 4.23 MB today — may cross the 5 MB budget |
+| D. Embedded preset images | built in | +size per image | medium | no user files, grows exe, least flexible |
+
+Recommendation: **B first** (plus keep `.rgba` as a fallback). Ship C later only if the
+owner accepts the exe size, or if the PNG-only slice of `image` stays under ~300 KB.
+
+### How it would work
+
+- Files beside the exe, portable, like the config:
+  - `bg.bmp` — anything the user drops there
+  - `wheel.bmp` (see feature 2)
+- Missing / unreadable / wrong size → keep today's solid colors. Never crash.
+- **Size limit:** decode only up to e.g. `2048×512`, anything larger → reject with
+  fallback (a 1920×1080 RGBA image alone is 8 MB of RAM, which would blow the budget).
+- **Aspect:** pill is ~4.3:1. Use cover-crop (scale + UV offset computed once) so the
+  image never stretches or letterboxes.
+- **Dim/contrast:** draw image, then one translucent black scrim (slider 0–90%,
+  default ~60%) under the text and trace. Without it, white speed text and the thin
+  trace lines get lost on bright photos.
+- **Opacity:** unchanged. The slider still dims the entire window through `LWA_ALPHA`,
+  so the image dims exactly like the current background. Do not try per-pixel alpha for
+  the image — that is what DWM discards over some fullscreen flip surfaces.
+- **Live reload:** reuse the existing 1 s config-mtime poll; when `bg.bmp` / `wheel.bmp`
+  changes, reload the texture. No restart needed.
+- **Trace canvas consistency:** today the graph canvas color equals the bar-track color
+  (earlier design decision). With a photo behind, that match is gone by definition;
+  optionally keep the solid `TRACK_C` bars for readability while only the canvas gets
+  the image.
+
+### Config sketch (portable, same file)
+
+```text
+bg=bg.bmp
+bg_dim=0.60
+```
+
+No `bg=` line → today's exact look (default path must stay byte-identical).
+
+### Cost estimate (BMP path)
+
+- Loader + texture upload + scrim: ~60–100 lines, ~20–40 KB exe.
+- Per frame: one extra textured quad (~0 cost next to the trace polylines), 30 fps cap unchanged.
+- RAM: image stays as one GPU texture; 2048×512 RGBA ≈ 4 MB VRAM, not Java heap.
+- Startup: decode once, plain `Vec<u8>` then dropped.
+
+### Acceptance checks
+
+- No `bg.bmp` → pixel-identical to today.
+- Corrupt/oversized/huge file → falls back, no crash, no freeze.
+- Opacity slider, auto-hide, Show/Hide, click-through, drag, tray — all unchanged.
+- Reading the trace and the numbers is still easy over a photo at default dim.
+- Live reload works while driving (new texture next frame, no hitch).
+
+---
+
+## 2. Custom steering-wheel image (skin)
+
+**Ask:** use the user's own wheel picture instead of the embedded one.
+
+**Verdict: easy.** The wheel is already a texture (`assets/wheel.rgba`, 256×256 RGBA)
+mapped on a rotated quad; only the image source changes.
+
+- File `wheel.bmp` beside the exe, square (e.g. 256² or 512²). Non-square → center-crop.
+- Transparency: 32-bit BMP alpha, or keep the existing grey-background keying.
+- Fallback: missing/corrupt → embedded wheel (today's).
+- Rotation math, size (`h/2 − 6`), and the red top marker stay exactly as they are.
+- Reload: same mtime watcher as the background, or a "Reload images" button in settings.
+
+### Config sketch
+
+```text
+wheel=wheel.bmp
+```
+
+Cost: shares the BMP loader from feature 1, ~10 extra lines. No measurable perf change
+(one quad either way).
+
+### Acceptance checks
+
+- No `wheel.bmp` → embedded wheel unchanged.
+- Non-square/odd image → still centered and rotates around its middle.
+- Transparent background shows the pill/background image, not a grey box.
+
+---
+
+## Suggested order
+
+1. Feature 2 (wheel skin) — small, shares all the loader work, immediately visible.
+2. Feature 1, BMP only, whole-pill scope, cover-crop + dim slider.
+3. Optional PNG/JPEG support if exe size stays under budget.
+
+## Open decisions for the owner
+
+- Whole pill or trace canvas only?
+- Which file format(s)? (BMP recommended first)
+- Default dim % over backgrounds (proposed 60%).
+- Keep bar tracks solid for contrast, or run the image behind them too?

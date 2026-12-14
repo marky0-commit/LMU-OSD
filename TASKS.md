@@ -366,6 +366,13 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - `PLAN.md`: settings window is documented as opening with the overlay.
 - Verified: clippy clean, tests 2/2, release 4.23 MB unchanged; smoke run (settings closed) renders the pill exactly as before. Config restored.
 
+### 59. Feature spec for custom images (2026-12-14)
+- Owner asked (aesthetic, maybe impossible): user-chosen telemetry background image and user-chosen wheel image.
+- No code. Added `FEATURES.md`: feasibility, format options (raw RGBA / BMP / `image` crate / embedded), scope questions, config sketch, size+RAM cost, fallback rules, acceptance checks, suggested order.
+- Short answer: both feasible; wheel skin is easy (texture already exists), background is a texture swap with a dim scrim. Opacity/hide/perf untouched because `LWA_ALPHA` dims the whole window.
+- Blocker to decide: file format vs the <5 MB exe budget (PNG/JPEG support costs ~0.6–0.9 MB; BMP ~30 KB).
+- README project structure lists `FEATURES.md`.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
