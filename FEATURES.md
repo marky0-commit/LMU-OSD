@@ -19,7 +19,7 @@ RAM ~50 MB, no behavior regressions.
 | Format | BMP, 24-bit or 32-bit, **static image only** (no GIF/video). PNG/JPEG only if a future build announces it — do not rename a `.png` to `.bmp` |
 | Best ratio | **4.3:1** — the pill is 430×100. Good sizes: `1290×300`, `1720×400`, `2048×476` |
 | Max size | `2048×512`. Larger files are rejected and the default background is used |
-| Any other ratio | Accepted, **never stretched**. The image is center-cropped to fill the pill: a 16:9 photo keeps only the middle ~41% of its height, a portrait photo loses even more. Keep the subject in the center; text/logos near the edges **will be cut off** |
+| Any other ratio | Accepted, **never stretched**. The image is cover-cropped anchored to the **upper third**: faces/subject near the top survive, the bottom is cropped (a 16:9 photo keeps roughly its top 41% band, portrait loses more). Keep the subject top-center; text/logos near the bottom **will be cut off** |
 | Brightness | Busy/bright photos make the speed numbers and trace hard to read. Use the dim slider (default 60%) — don't set it near 0% on a photo |
 
 ### Wheel image (`wheel.bmp`)
@@ -37,7 +37,7 @@ RAM ~50 MB, no behavior regressions.
 ### Do / Don't checklist
 
 - ✅ Do: put `bg.bmp` / `wheel.bmp` next to the exe, exact names, recommended sizes above.
-- ✅ Do: keep the important subject centered (background middle band, wheel dead center).
+- ✅ Do: keep the important subject in place (background upper third, wheel dead center).
 - ✅ Do: test at default dim first; raise dim if numbers wash out.
 - ❌ Don't: rename files to fake the format (`.png` → `.bmp` will not load).
 - ❌ Don't: put text, logos, or the wheel rim near any edge — edges are cropped.
@@ -67,8 +67,9 @@ Current fills that would be covered by the image:
 
 ### Design questions (owner decides)
 
-1. **Scope (decided):** pill background only — trace canvas and bar tracks stay
-   solid over the image (see Decisions at the end).
+1. **Scope (pending owner final pick):** whole pill vs pill-bg-only re-opened
+   for anime art (interview 2026-12-14). Provisional: whole pill + semi-dark
+   canvas/tracks — see Decisions at the end.
 2. **Image format:** this is the only real cost.
 3. **Dim amount:** text and the green/red trace need contrast over photos.
 
@@ -109,10 +110,10 @@ owner accepts the exe size, or if the PNG-only slice of `image` stays under ~300
   the image — that is what DWM discards over some fullscreen flip surfaces.
 - **Live reload:** reuse the existing 1 s config-mtime poll; when `bg.bmp` / `wheel.bmp`
   changes, reload the texture. No restart needed.
-- **Trace canvas consistency (decided):** canvas and bar tracks keep solid
-  `TRACK_C`, drawn over the background image. Graph readability wins over a photo
-  showing through; the canvas = bar-track color match from the current design is
-  preserved.
+- **Canvas/bar treatment (interview answers):** semi-dark translucent fills
+  over the image (canvas ≈50% black, bar tracks translucent dark) in the
+  provisional whole-pill design, under the 60% whole-pill dim. If the owner
+  instead keeps pill-bg-only, canvas/tracks stay solid `TRACK_C` as before.
 
 ### Config sketch (portable, same file)
 
@@ -191,9 +192,10 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 - [ ] **2. Settings redesign** — professional, bigger, easy-to-read settings
       window (spec below). Owner asked for this first: placed before background
       so the dim slider and guide land in the finished layout.
-- [ ] **3. Background image** — custom `bg.bmp`, BMP only first, pill-bg-only
-      scope (canvas/bar tracks stay solid), center cover-crop + dim slider in
-      Settings (default 60%), live reload.
+- [ ] **3. Background image** — custom `bg.bmp`, BMP only first, scope per
+      owner final pick (provisional whole-pill + semi-dark canvas/tracks),
+      upper-third focal cover-crop + dim slider in Settings (default 60%),
+      live reload.
 - [ ] **4. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview. (Reload button and on/off toggles rejected:
@@ -244,13 +246,16 @@ close = hide window, Quit) stays identical.
 
 ## Decisions locked by owner (2026-12-14)
 
-- **Scope:** pill background only. Trace canvas + bar tracks stay solid `TRACK_C`
-  over the image; graph readability preserved.
+- **Scope (pending owner final pick, interview 2026-12-14):** previous lock was
+  pill-bg-only (canvas/tracks solid). Re-opened because anime subjects sit
+  center-pill and would hide behind the solid canvas. Provisional: whole pill.
 - **Format:** BMP only first (static, 24/32-bit bg; 32-bit alpha wheel).
   PNG/JPG later only if exe stays under the 5 MB budget.
-- **Background crop:** center cover-crop, never stretch. Overflow cropped,
-  no empty bands.
-- **Dim:** settings slider 0–90%, default **60%**.
+- **Background crop:** upper-third focal cover-crop, never stretch. Faces/top
+  kept, bottom cropped, no empty bands. (Supersedes center crop.)
+- **Canvas/tracks:** semi-dark translucent fills over image (canvas ≈50%
+  black; tracks translucent dark) in the provisional whole-pill design.
+- **Dim:** settings slider 0–90%, default **60%** everywhere.
 - **Wheel crop:** center-crop any image to 1:1 square, never stretch.
 - **Wheel transparency:** 32-bit alpha required for proper cutout.
 - **Reload:** live reload (~1 s watcher) when `bg.bmp`/`wheel.bmp` changes —

@@ -425,6 +425,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Placed as item 2 (right after wheel skin owner's test, before background) so dim slider + guide land in finished layout. List renumbered: 1 wheel skin, 2 settings redesign, 3 background image, 4 settings guide/controls, 5 optional PNG/JPEG.
 - Spec in `FEATURES.md`: ~420×320 fixed window, grouped sections (Display/Behavior/App), larger built-in fonts, bigger targets/spacing, descriptive/high-contrast labels, keyboard focus kept; all existing behaviors preserved. Perf guardrails: drawn only when open, no animations/textures/deps in this item, heartbeat/caps untouched.
 
+### 70. BG scope interview: semi-dark canvas/tracks, upper focal; scope pending (2026-12-14)
+- Owner (anime bg use-case) asked whole-pill vs pill-bg-only + requested interview. Answered 5 questions: scope returned as counter-question "whole pill still vivid?"; canvas = semi-dark, tracks = semi-dark, dim = 60% everywhere, focal = upper third.
+- Explained layer stack: image → 60% whole-pill scrim (image ×0.4) → canvas ≈50% black (≈×0.2 behind trace) → opaque trace lines/bar fills/white numbers drawn last, colors untouched. Telemetry stays vivid; image is muted instead. Weakest over busy art: gridlines + small grey km/h text.
+- `FEATURES.md` updated: scope marked pending owner final pick (provisional whole-pill), center-crop superseded by upper-third focal in decisions/guide/work-list. No code.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
