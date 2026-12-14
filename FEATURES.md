@@ -67,9 +67,8 @@ Current fills that would be covered by the image:
 
 ### Design questions (owner decides)
 
-1. **Scope (pending owner final pick):** whole pill vs pill-bg-only re-opened
-   for anime art (interview 2026-12-14). Provisional: whole pill + semi-dark
-   canvas/tracks — see Decisions at the end.
+1. **Scope (decided: whole pill):** one continuous image behind everything,
+   semi-dark canvas/tracks over it (see Decisions at the end).
 2. **Image format:** this is the only real cost.
 3. **Dim amount:** text and the green/red trace need contrast over photos.
 
@@ -110,10 +109,9 @@ owner accepts the exe size, or if the PNG-only slice of `image` stays under ~300
   the image — that is what DWM discards over some fullscreen flip surfaces.
 - **Live reload:** reuse the existing 1 s config-mtime poll; when `bg.bmp` / `wheel.bmp`
   changes, reload the texture. No restart needed.
-- **Canvas/bar treatment (interview answers):** semi-dark translucent fills
-  over the image (canvas ≈50% black, bar tracks translucent dark) in the
-  provisional whole-pill design, under the 60% whole-pill dim. If the owner
-  instead keeps pill-bg-only, canvas/tracks stay solid `TRACK_C` as before.
+- **Canvas/bar treatment (decided):** semi-dark translucent fills over the
+  image (canvas ≈50% black, bar tracks translucent dark), under the 60%
+  whole-pill dim. Telemetry drawn after stays opaque/vivid.
 
 ### Config sketch (portable, same file)
 
@@ -192,10 +190,9 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 - [ ] **2. Settings redesign** — professional, bigger, easy-to-read settings
       window (spec below). Owner asked for this first: placed before background
       so the dim slider and guide land in the finished layout.
-- [ ] **3. Background image** — custom `bg.bmp`, BMP only first, scope per
-      owner final pick (provisional whole-pill + semi-dark canvas/tracks),
-      upper-third focal cover-crop + dim slider in Settings (default 60%),
-      live reload.
+- [ ] **3. Background image** — custom `bg.bmp`, BMP only first, whole-pill
+      scope (semi-dark canvas/tracks over image), upper-third focal
+      cover-crop + dim slider in Settings (default 60%), live reload.
 - [ ] **4. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview. (Reload button and on/off toggles rejected:
@@ -226,8 +223,8 @@ Current window is 340×250 — too small. Redesign is layout/text only: every
 existing control and behavior (apply-on-change, always-on-top, focus,
 close = hide window, Quit) stays identical.
 
-- **Bigger window:** ~420×320 logical (still fixed-size, no resize handle),
-  one screen of space for grouped sections below.
+- **Bigger window (owner-locked):** 420×320 logical, fixed-size (no resize
+  handle), one screen of space for grouped sections below.
 - **Clear sections with headings + separators:** *Display* (Size, Opacity),
   *Behavior* (Locked, Auto-hide), *App* (Quit overlay). Item 3/4 controls
   slot into these groups later without another redesign.
@@ -246,15 +243,15 @@ close = hide window, Quit) stays identical.
 
 ## Decisions locked by owner (2026-12-14)
 
-- **Scope (pending owner final pick, interview 2026-12-14):** previous lock was
-  pill-bg-only (canvas/tracks solid). Re-opened because anime subjects sit
-  center-pill and would hide behind the solid canvas. Provisional: whole pill.
+- **Scope (locked 2026-12-14):** whole pill — one continuous image behind
+  canvas, bars, numbers, wheel area. Supersedes the earlier pill-bg-only lock
+  (anime subjects sit center-pill and would hide behind a solid canvas).
 - **Format:** BMP only first (static, 24/32-bit bg; 32-bit alpha wheel).
   PNG/JPG later only if exe stays under the 5 MB budget.
 - **Background crop:** upper-third focal cover-crop, never stretch. Faces/top
   kept, bottom cropped, no empty bands. (Supersedes center crop.)
 - **Canvas/tracks:** semi-dark translucent fills over image (canvas ≈50%
-  black; tracks translucent dark) in the provisional whole-pill design.
+  black; tracks translucent dark) in the whole-pill design.
 - **Dim:** settings slider 0–90%, default **60%** everywhere.
 - **Wheel crop:** center-crop any image to 1:1 square, never stretch.
 - **Wheel transparency:** 32-bit alpha required for proper cutout.

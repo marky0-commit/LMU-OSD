@@ -430,6 +430,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Explained layer stack: image → 60% whole-pill scrim (image ×0.4) → canvas ≈50% black (≈×0.2 behind trace) → opaque trace lines/bar fills/white numbers drawn last, colors untouched. Telemetry stays vivid; image is muted instead. Weakest over busy art: gridlines + small grey km/h text.
 - `FEATURES.md` updated: scope marked pending owner final pick (provisional whole-pill), center-crop superseded by upper-third focal in decisions/guide/work-list. No code.
 
+### 71. Final confirms: whole-pill scope, 420×320 settings, moderate text (2026-12-14)
+- Owner answered last 3 questions: BG scope = whole pill (supersedes pill-bg-only lock; telemetry vivid via opaque-over-scrim stack), settings window = 420×320 fixed, settings text = moderate bump (~15–16px body).
+- `FEATURES.md` updated everywhere (scope/canvas/work-list/decisions/spec). Interview complete: no open blockers remain.
+- Deferred by design (not blockers): item-4 extras (open-folder/preview) decided at item-4 stage; PNG/JPEG budget re-check at item-5 stage; exact scrim alpha tuned during item-3 polish with owner screenshots.
+- Gate unchanged: item 1 owner live test first, then item 2 (settings redesign) build on owner go.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
