@@ -1,4 +1,4 @@
-# LMU Input Overlay — Task Log
+# LMU-OSD — Task Log
 
 Project: ultra-lightweight Rust (`eframe`/`egui` + `windows-sys`) Windows overlay for Le Mans Ultimate (`LMU_Data` shared memory). No WebView.
 Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/codegen-units=1/strip`).
@@ -546,6 +546,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 ### 94. Item 7 checked by owner (2026-12-14, no code)
 - Owner confirmed settings organization (420×440 no-scroll fit) works perfectly: item 7 marked [x] in FEATURES, height approved.
 - Next: item 8 rename to LMU Input Overlay + minimal logo, on owner build go.
+
+### 95. Name superseded: LMU-OSD (2026-12-14, no code)
+- Owner dismissed two interview rounds, then proposed **LMU-OSD** directly: locked as the app name (supersedes §90 "LMU Input Overlay"). OSD = on-screen display; short, functional, minimal.
+- Updated ahead of build: FEATURES item 8 inventory (package/bin `lmu-osd`, titles, config `lmu-osd-config.txt`), PLAN/TASKS headers. Logo direction unchanged (monochrome circle+trace, README+tray). Actual rename build remains item 8 in sequence.
 
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).

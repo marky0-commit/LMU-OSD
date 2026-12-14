@@ -239,11 +239,11 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       *(Built 2026-12-14, TASKS §93: ScrollArea removed, spacing restored to
       §72 values, window 420×440 so all sections fit without scrolling.
       Owner checked: works perfectly — height approved.)*
-- [ ] **8. Rename to LMU Input Overlay + minimal logo (owner-directed, before cleanup)** —
-      Rename everywhere: Cargo package/bin `lmu-input-overlay` (+ lib crate import),
-      window title `LMU Input Overlay`, settings title `LMU Input Overlay Settings`
+- [ ] **8. Rename to LMU-OSD + minimal logo (owner-directed, before cleanup)** —
+      Rename everywhere: Cargo package/bin `lmu-osd` (+ lib crate import),
+      window title `LMU-OSD`, settings title `LMU-OSD Settings`
       (incl. title-search string), tray tip + class, kill-other-process imagename,
-      config file `lmu-input-overlay-config.txt` (read legacy name as migration
+      config file `lmu-osd-config.txt` (read legacy name as migration
       fallback, save new), README/PLAN/FEATURES headers (TASKS history keeps old name).
       Logo: monochrome circle + trace-line glyph as embedded `assets/logo.rgba` —
       README/GitHub display + runtime tray HICON built from embedded pixels (GDI,
