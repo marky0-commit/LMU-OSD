@@ -737,7 +737,18 @@ fn delete_tray_icon(hwnd: HWND) {
 }
 
 fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32) {
-    p.text(pos, Align2::CENTER_CENTER, s, FontId::proportional(size), c);
+    // dark outline (8 offsets) so text stays readable over bright bg art; main color untouched on top
+    let font = FontId::proportional(size);
+    let off = (size * 0.04).clamp(1.0, 1.75);
+    let oc = Color32::from_black_alpha(185);
+    for dx in [-off, 0.0, off] {
+        for dy in [-off, 0.0, off] {
+            if dx != 0.0 || dy != 0.0 {
+                p.text(pos + Vec2::new(dx, dy), Align2::CENTER_CENTER, s, font.clone(), oc);
+            }
+        }
+    }
+    p.text(pos, Align2::CENTER_CENTER, s, font, c);
 }
 
 /// Time-based trace x. `span` = elapsed width of the visible range, so the oldest

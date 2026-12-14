@@ -450,6 +450,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Config: `bg_dim` in lib (default 60, clamp 0–90) wired through UiSettings, save_cfg, live config reload, settings-apply diff. Live bg reload in 1 s watcher (add/swap/delete).
 - Verified: clippy clean, tests 4/4 (cover-crop added), release 4.07 MB. Live sequence: solid → dropped test bg (purple/cyan, top-crop: bottom orange absent, muted at dim 60) → config `bg_dim=0` vivid live → deleted bg → solid restored. Settings screenshot: Background dim slider fits 420×320 layout. Test bg removed, config restored, owner's `wheel.bmp` untouched. Owner anime-bg live test pending; item 4 not started.
 
+### 75. Item-3 polish: HUD text outline for readability over bg art (2026-12-14)
+- Owner: bg works perfectly; text needs outline/readability. `txt()` now draws black α185 copies at 8 offsets (1.0–1.75px scaled by font size) under the main color — applies to WAITING text, bar numbers, gear, speed, km/h. Settings text untouched (solid window bg).
+- Verified: clippy clean, tests 4/4, release 4.07 MB. Screenshots: at bg_dim=0 over bright purple/cyan test art all texts gain dark edge and stay readable; solid default look unchanged (outline invisible on dark, small text not blotted). Test bg removed, config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
