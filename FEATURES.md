@@ -197,7 +197,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       scope (semi-dark canvas/tracks over image), upper-third focal
       cover-crop + dim slider in Settings (default 60%), live reload.
       *(Owner checked 2026-12-14: works perfectly, incl. text-outline polish.)*
-- [ ] **4. Stay on top over LMU (focused bugfix, owner-directed priority)** —
+- [x] **4. Stay on top over LMU (focused bugfix, owner-directed priority)** —
       transition-only topmost (§78) was not enough: owner still alt-tabs to
       the overlay after menu→track. Diagnose raise timing/band (LMU may
       re-raise after our transition, or winit strips topmost), escalate to
@@ -205,29 +205,36 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       + reapply `WS_EX_TOPMOST` with the existing exstyle re-assert. Verify:
       3× menu→track with no alt-tab, focus stays in LMU. Exclusive fullscreen
       remains a documented limit.
-      *(Escalation built 2026-12-14; owner LMU test pending — 3× menu→track.)*
-      *(Root cause: Win+D minimizes pill — TASKS §81. Un-minimize fix built 2026-12-14 (§82); owner LMU retest pending.)*
-- [ ] **5. Settings guide + image controls** — custom-image guide text inside
+      *(Root cause: Win+D minimizes pill — TASKS §81. Un-minimize fix built §82.
+      Owner checked 2026-12-14: works perfectly.)*
+- [ ] **5. Tray Settings when pill minimized (focused bugfix, owner-directed)** —
+      tray→Settings didn't appear until hovering the app: while minimized no
+      redraws are delivered, so `update()` stalls and the deferred settings
+      window is never created. Fix in `tray_proc` (always runs): un-minimize
+      pill (`SW_RESTORE` via stored pill HWND) on Settings/Show-Hide commands
+      before sending the event; focus retries only burn once window exists.
+      *(Built 2026-12-14, TASKS §83; owner retest pending.)*
+- [ ] **6. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview, HUD text outline toggle (Display section,
       persisted `outline=1/0`, default on). (Reload button and image on/off
       toggles rejected: live reload + file-presence already do those jobs —
       see below.)
-- [ ] **6. Settings organization pass** — after items 3+5 land in Settings,
+- [ ] **7. Settings organization pass** — after items 3+6 land in Settings,
       reorganize the window as a whole: logical order (Display incl. bg dim →
       Behavior → Images/guide → App), consistent spacing/labels, no duplicate
       controls, everything fits without clipping (window height adjusted only
       if owner approves then), most-used controls visible first. Polish on top
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
-- [ ] **7. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+- [ ] **8. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 
 Yes. Settings already hosts sliders/checkboxes, so:
 
 - **Dim slider (item 3):** yes — same pattern as opacity, persisted as `bg_dim`.
-- **Text outline toggle (item 5, owner added 2026-12-14):** yes — checkbox in
+- **Text outline toggle (item 6, owner added 2026-12-14):** yes — checkbox in
   Display (beside Background dim), persisted `outline=1/0`, default on. Off =
   previous single-pass `txt()` draws. Outline cost is negligible (see TASKS
   §76); toggle is preference/weak-PC insurance, not a budget requirement.
@@ -235,12 +242,12 @@ Yes. Settings already hosts sliders/checkboxes, so:
   `bg.bmp`/`wheel.bmp` beside exe, formats, 4.3:1 / square, centered subject.
 - **Open-folder button:** yes — stdlib `explorer.exe <exe folder>`, small.
 - **Preview of current wheel/bg:** possible via egui `Image` on the loaded
-  textures; optional polish inside item 5.
+  textures; optional polish inside item 6.
 - **Reload button:** possible but redundant — live reload (~1 s) is decided. Skip.
 - **On/off toggles for images:** possible (config keys) but skip — file
   presence already is the toggle; extra state only confuses users.
 
-Item 5 starts only after item 4 (stay-on-top fix) is built, polished, and
+Item 6 starts only after item 5 (tray fix) is built, polished, and
 owner-tested (one-at-a-time rule). A wheel-only guide shipped earlier would be a reorder —
 owner decision, not assistant's.
 

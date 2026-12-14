@@ -486,6 +486,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - In the throttled visible topmost tick: if `IsIconic(hwnd)`, capture foreground, `ShowWindow(SW_RESTORE)`, then `force_foreground(prev)` (guarded non-null/not-pill) so LMU keeps focus same-frame. Fires only while visible+settings closed; while auto-hidden it waits until track-show frame (tick overdue → immediate).
 - Verified: clippy clean, tests 4/4, release PASS. Keyboard Win+D local test: before iconic=True (pre-fix) → now iconic=False 1 s after Win+D, pill visible over desktop in screenshot, foreground unchanged (desktop fg preserved, not pill). Owner LMU sequence retest pending: Win+D → launch LMU → track, expect pill present with no alt-tab.
 
+### 83. Item 5 built: tray Settings works while pill minimized (2026-12-14)
+- Owner: stay-on-top works perfectly (item 4 checked). New tray bug inserted first in list: tray→Settings didn't appear until hovering the app.
+- Diagnosis (reproduced locally): Win+D-minimized + auto-hidden pill → tray menu Settings click lands (event queued) but settings never created in 10 s. While minimized, winit delivers no redraws, so `update()` stalls and eframe never processes the deferred viewport output. Hover/taskbar restore un-minimizes → frames resume → settings appears.
+- Fix: `unminimize_pill()` in `tray_proc` (window proc always runs) on Settings/Show-Hide menu commands and tray left-click, using stored `PILL_HWND`, before sending the event. Focus retries now only burn once the settings window exists.
+- Verified: clippy clean, tests 4/4, release PASS; same repro scenario now opens Settings visible+foreground immediately, pill un-minimized. Owner retest pending. Guide/controls renumbered to item 6.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

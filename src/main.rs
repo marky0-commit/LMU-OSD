@@ -6,7 +6,7 @@ use std::{
     collections::VecDeque,
     mem::offset_of,
     sync::{
-        atomic::{AtomicI32, Ordering},
+        atomic::{AtomicI32, AtomicIsize, Ordering},
         Arc, Mutex,
     },
     time::Duration,
@@ -605,7 +605,25 @@ unsafe fn force_foreground(hwnd: HWND) {
     }
 }
 
-static SETTINGS_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+static SETTINGS_HWND: AtomicIsize = AtomicIsize::new(0);
+
+static PILL_HWND: AtomicIsize = AtomicIsize::new(0);
+
+/// Show Desktop (Win+D) minimizes the pill, and while minimized no redraws are
+/// delivered — update() stalls, so tray events queue up unprocessed and the
+/// deferred settings window never gets created (hovering the taskbar icon
+/// "fixed" it by restoring the window). Tray commands must un-minimize here,
+/// in the window proc, which always runs.
+fn unminimize_pill() {
+    let h = PILL_HWND.load(Ordering::Relaxed);
+    if h != 0 {
+        unsafe {
+            if IsIconic(h as HWND) != 0 {
+                ShowWindow(h as HWND, SW_RESTORE);
+            }
+        }
+    }
+}
 
 /// Settings viewport HWND (egui owns it, so look it up by its unique title).
 fn settings_hwnd() -> HWND {
@@ -636,7 +654,7 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
             }
         };
         match (lparam & 0xffff) as u32 {
-            WM_LBUTTONUP => send(TrayEvent::ToggleShow),
+            WM_LBUTTONUP => { unminimize_pill(); send(TrayEvent::ToggleShow) }
             WM_RBUTTONUP | WM_CONTEXTMENU => unsafe {
                 let menu = CreatePopupMenu();
                 if !menu.is_null() {
@@ -659,8 +677,8 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
                     // standard tray-menu pattern: return focus so the next click is not swallowed
                     PostMessageW(hwnd, WM_NULL, 0, 0);
                     match cmd {
-                        1001 => send(TrayEvent::OpenSettings),
-                        1002 => send(TrayEvent::ToggleShow),
+                        1001 => { unminimize_pill(); send(TrayEvent::OpenSettings) }
+                        1002 => { unminimize_pill(); send(TrayEvent::ToggleShow) }
                         1003 => send(TrayEvent::Quit),
                         _ => {}
                     }
@@ -776,6 +794,7 @@ impl eframe::App for App {
             if let Ok(h) = frame.window_handle() {
                 if let RawWindowHandle::Win32(w) = h.as_raw() {
                     self.hwnd = w.hwnd.get() as HWND;
+                    PILL_HWND.store(self.hwnd as isize, Ordering::Relaxed);
                 }
             }
         }
@@ -1191,7 +1210,9 @@ impl eframe::App for App {
                 if done {
                     self.focus_settings = 0;
                 } else {
-                    self.focus_settings -= 1;
+                    if !h.is_null() {
+                        self.focus_settings -= 1; // only burn retries once the window exists
+                    }
                     ctx.send_viewport_cmd_to(
                         egui::ViewportId::from_hash_of("settings"),
                         ViewportCommand::Focus,
