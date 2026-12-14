@@ -1,7 +1,7 @@
 # LMU Telemetry Overlay — Task Log
 
 Project: ultra-lightweight Rust (`eframe`/`egui` + `windows-sys`) Windows overlay for Le Mans Ultimate (`LMU_Data` shared memory). No WebView.
-Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/codegen-units=1/strip`).
+Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/codegen-units=1/strip`).
 
 ## Performance Target (must hit)
 - RAM: ~50 MB (Task Manager). Baseline seen: 52.9 MB ✓.
@@ -328,6 +328,13 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Fix: visible range = newest 5 s (`partition_point`), x normalized to that range's own span → oldest visible sample maps exactly to canvas left edge, newest to right edge. Helper `trace_x` + 2 unit tests (edges, 300-sample span regression). Gap-break branches removed (all visible segments drawn as one polyline per series).
 - Smoothness: 3-point → 5-point binomial smoothing (1,4,6,4,1)/16, Catmull-Rom subdivisions 3 → 6. Bars/numbers/ABS logic untouched.
 - Build: clippy clean (all targets), `cargo test` 2/2 PASS, release PASS (4.23 MB < 5 MB); smoke screenshot composition unchanged; config restored, debug artifacts removed.
+
+### 54. Cleanup + hidden-state repaint throttle; GPU audit (2026-12-14)
+- Cleanup (no behavior change): README stale "beside the exes" → single exe, size 3.9 → 4.2 MB; TASKS header size updated; stale "settings exe" comment; redundant `let pl = plot` alias; stray blank lines.
+- Perf: repaint request moved after the hide decision. While hidden (auto-hide off-track, pause, tray Hide) it was still scheduling 30/200 ms repaints that drew nothing — now 500 ms heartbeat. Reader thread still wakes the UI instantly on session start; visible behavior unchanged.
+- Measured idle (no LMU, hidden): 0.00% TM-style CPU, working set 83.5 MB.
+- GPU while driving (~2%): DWM transparent-window composition per presented frame. RAM/CPU caching cannot lower it; only frame cap or window size can. 30→25 fps ≈ −17%, 30→20 ≈ −33% at the cost of trace smoothness — owner decision, not changed.
+- Build: clippy clean (all targets), tests 2/2 PASS, release PASS 4.23 MB; smoke screenshot composition unchanged; config restored, debug artifacts removed.
 
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).

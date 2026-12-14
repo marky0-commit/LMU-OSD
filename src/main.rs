@@ -556,7 +556,6 @@ fn trace_x(t_latest: f32, t: f32, span: f32, plot: Rect) -> f32 {
     (plot.max.x - ago / span * plot.width()).clamp(plot.min.x, plot.max.x)
 }
 
-
 impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         delete_tray_icon(self.tray_hwnd);
@@ -606,16 +605,7 @@ impl eframe::App for App {
         }
         self.last_bits = cur_bits;
         self.last_connected = connected;
-        // Perf: repaint only on new elapsed sample. Driving capped 30fps (smooth, ~2% GPU), idle heartbeat.
-        // heartbeat kept while disconnected so hide/show and config reload wake promptly
-        ctx.request_repaint_after(Duration::from_millis(if new_data {
-            33
-        } else if connected {
-            200
-        } else {
-            500
-        }));
-        // live-reload config written by settings exe (checked 1/s)
+        // live-reload config (checked 1/s) and window opacity happen before the hide check
         if self.cfg_check.elapsed() > Duration::from_secs(1) {
             self.cfg_check = std::time::Instant::now();
             let mt = std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok();
@@ -691,6 +681,17 @@ impl eframe::App for App {
         let stale = now.duration_since(self.last_data_at) > Duration::from_secs(3);
         let desired_hidden = self.forced_hidden
             || (st.autohide && !self.show_settings && now > self.visible_until && (!connected || stale));
+        // Perf: repaint only on new elapsed sample (30fps cap while driving); hidden/off-track keeps a
+        // slow heartbeat — the reader thread wakes the UI instantly on session start.
+        ctx.request_repaint_after(Duration::from_millis(if desired_hidden {
+            500
+        } else if new_data {
+            33
+        } else if connected {
+            200
+        } else {
+            500
+        }));
         self.is_hidden = desired_hidden;
         if desired_hidden {
             return;
@@ -770,13 +771,12 @@ impl eframe::App for App {
                         let p1 = point(a, brake).to_vec2();
                         let p2 = point(b, brake).to_vec2();
                         let p3 = point((b + 1).min(last_smooth), brake).to_vec2();
-                        let pl = plot;
                         for step in 1..=6 {
                             let t = step as f32 / 6.0;
                             let t2 = t * t;
                             let t3 = t2 * t;
                             let q = 0.5 * (2.0 * p1 + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p3 + p1 * 3.0 - p0 - p2 * 3.0) * t3);
-                            out.push(Pos2::new(q.x.clamp(pl.min.x, pl.max.x), q.y.clamp(pl.min.y, pl.max.y)));
+                            out.push(Pos2::new(q.x.clamp(plot.min.x, plot.max.x), q.y.clamp(plot.min.y, plot.max.y)));
                         }
                     };
                     let mut thr: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 6);
