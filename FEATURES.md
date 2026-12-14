@@ -6,6 +6,47 @@ RAM ~50 MB, no behavior regressions.
 
 ---
 
+## ⚠️ User guide — image requirements (read before customizing)
+
+> **Not built yet.** These are the rules custom images *must* follow when built.
+> Until then the overlay ignores `bg.bmp` / `wheel.bmp` completely.
+
+### Background image (`bg.bmp`)
+
+| Rule | Requirement |
+|---|---|
+| Filename | Exactly `bg.bmp`, in the **same folder as the exe** |
+| Format | BMP, 24-bit or 32-bit, **static image only** (no GIF/video). PNG/JPEG only if a future build announces it — do not rename a `.png` to `.bmp` |
+| Best ratio | **4.3:1** — the pill is 430×100. Good sizes: `1290×300`, `1720×400`, `2048×476` |
+| Max size | `2048×512`. Larger files are rejected and the default background is used |
+| Any other ratio | Accepted, **never stretched**. The image is center-cropped to fill the pill: a 16:9 photo keeps only the middle ~41% of its height, a portrait photo loses even more. Keep the subject in the center; text/logos near the edges **will be cut off** |
+| Brightness | Busy/bright photos make the speed numbers and trace hard to read. Use the dim slider (default 60%) — don't set it near 0% on a photo |
+
+### Wheel image (`wheel.bmp`)
+
+| Rule | Requirement |
+|---|---|
+| Filename | Exactly `wheel.bmp`, in the **same folder as the exe** |
+| Format | BMP **32-bit with transparent background** strongly recommended. A 24-bit BMP has no transparency, so it shows as a solid square box rotating over the pill |
+| Best size | **Square, 1:1** — `512×512` recommended, `256×256` minimum usable. Smaller = blurry when enlarged |
+| Max size | `1024×1024`. Larger files are rejected and the embedded wheel is used |
+| Centered | The wheel's center **must be the image's center** — cropping and rotation use the image middle. Off-center wheels get cut or rotate around the wrong point |
+| Non-square images | Center-cropped to a square, **never stretched**. A wide image loses its left/right edges — the rim can be cut |
+| Background of the image | Transparent around the wheel, so the pill/background shows through. A full photo background rotates as a square plate — avoid |
+
+### Do / Don't checklist
+
+- ✅ Do: put `bg.bmp` / `wheel.bmp` next to the exe, exact names, recommended sizes above.
+- ✅ Do: keep the important subject centered (background middle band, wheel dead center).
+- ✅ Do: test at default dim first; raise dim if numbers wash out.
+- ❌ Don't: rename files to fake the format (`.png` → `.bmp` will not load).
+- ❌ Don't: put text, logos, or the wheel rim near any edge — edges are cropped.
+- ❌ Don't: expect animation — one static frame only.
+- ↩️ Removing `bg.bmp` / `wheel.bmp` at any time returns the default look — nothing breaks.
+- If an image doesn't appear: check exact filename, folder, format, and size limits first — the overlay falls back to defaults instead of crashing.
+
+---
+
 ## 1. Custom telemetry background image
 
 **Ask:** replace the flat pill background / graph canvas color with a user-chosen image.

@@ -378,6 +378,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - `FEATURES.md` updated (no code): background = proportional scale + center cover-crop (UV window, overflow cropped off-screen, no letterbox bands, smaller images upscaled proportionally); wheel = center-crop to 1:1 square, rotates rigidly. Pill aspect is fixed at all scale presets, so crop computed once per image.
 - Rejected in spec: contain/fit for background (empty bands). Added no-distortion acceptance checks (16:9 + portrait test images, circle stays round) and an open decision bullet (cover-crop vs fit-whole).
 
+### 61. User warning/guide for custom images (2026-12-14)
+- Owner asked for a warning/guide so users know required formats/ratios before changing aesthetics. No code.
+- `FEATURES.md` now leads with a user guide section: exact filenames beside exe (`bg.bmp`/`wheel.bmp`), BMP planned (no renamed PNGs, static only), background best 4.3:1 (`1290×300`/`1720×400`/`2048×476`, max `2048×512`, center-crop warning — 16:9 keeps middle ~41%), wheel square 1:1 (`512×512` rec., max `1024×1024`, 32-bit transparent, wheel must be centered), dim/readability warning, Do/Don't checklist, fallback/removal behavior.
+- Marked "not built yet" so users don't expect it in current build.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
