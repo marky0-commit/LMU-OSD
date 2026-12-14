@@ -400,6 +400,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Verified: clippy clean, tests 3/3 (new BMP crop test), release 4.24 MB. Live local test: embedded → cyan `wheel.bmp` appeared (round, transparent corners) → swapped magenta live → deleted file → embedded restored. Config restored, test `wheel.bmp` removed, `target/debug` removed.
 - Owner live test pending: steering rotation with a real custom wheel in LMU. Item 2 (background) not started until owner polishes/tests this.
 
+### 65. Parser widened: BI_BITFIELDS wheel BMPs accepted (2026-12-14)
+- Owner's `wheel.bmp` didn't load: editor exported V5 header + compression 3 (`BI_BITFIELDS`), parser required `BI_RGB` (0). Owner chose option 2 (widen parser, no perf cost — load-time only, same texture/draw path).
+- Parser now accepts compression 3 at 32bpp only with exact standard BGRA masks (RGB at file offset 54; alpha mask `0xFF000000` required when header ≥108/V4+), data offset ≥66. Non-standard masks still rejected → embedded fallback.
+- Verified: clippy clean, tests 3/3 (V5-mask variant + wrong-mask rejection added), release 4.24 MB. Live test with a V5/bitfields-shaped file loaded correctly.
+- Note: owner's original `wheel.bmp` was no longer present in `target\release` (or anywhere in project) at test time — needs re-drop beside exe; his format now works as-is.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

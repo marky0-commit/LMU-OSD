@@ -73,7 +73,7 @@ fn load_wheel_bmp(path: &std::path::Path) -> Option<egui::ColorImage> {
     Some(egui::ColorImage::from_rgba_unmultiplied([w, h], &pixels))
 }
 
-/// Parse an uncompressed 24/32-bit BMP, center-crop to a square (never stretch).
+/// Parse a 24/32-bit BMP (BI_RGB, or BI_BITFIELDS with standard BGRA masks),
 /// Returns ([side, side], RGBA pixels). None on anything unsupported/oversized.
 fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
     let u16le = |o: usize| -> Option<u16> { Some(u16::from_le_bytes(d.get(o..o + 2)?.try_into().ok()?)) };
@@ -83,13 +83,32 @@ fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
         return None;
     }
     let offset = u32le(10)? as usize;
-    if u32le(14)? < 40 || u32le(30)? != 0 {
-        return None; // need BITMAPINFOHEADER+, uncompressed (BI_RGB)
+    let header_size = u32le(14)?;
+    if header_size < 40 {
+        return None; // need BITMAPINFOHEADER+
     }
+    let compression = u32le(30)?;
     let (w_i, h_i) = (i32le(18)?, i32le(22)?);
     let bpp = u16le(28)?;
     if w_i <= 0 || h_i == 0 || (bpp != 24 && bpp != 32) {
         return None;
+    }
+    match compression {
+        0 => {} // BI_RGB
+        3 if bpp == 32 => {
+            // BI_BITFIELDS (many editors/V5): same uncompressed BGRA bytes, masks declare
+            // the layout. Masks sit at file offset 54 (V4/V5 fields, or right after a
+            // 40-byte header). Accept only the standard BGRA masks, else fallback.
+            if offset < 66
+                || u32le(54)? != 0x00FF_0000
+                || u32le(58)? != 0x0000_FF00
+                || u32le(62)? != 0x0000_00FF
+                || (header_size >= 108 && u32le(66)? != 0xFF00_0000)
+            {
+                return None;
+            }
+        }
+        _ => return None,
     }
     let (w, h) = (w_i as usize, h_i.unsigned_abs() as usize);
     if w > WHEEL_MAX || h > WHEEL_MAX {
@@ -1213,6 +1232,19 @@ mod tests {
         assert_eq!(out, vec![10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 255, 100, 110, 120, 255]);
         // garbage / oversized widths are rejected, never partially parsed
         assert!(parse_bmp_square(b"not a bmp").is_none());
+        // BI_BITFIELDS V5 variant (real editors): 124-byte header, standard BGRA masks
+        let mut bf = vec![0u8; 138];
+        bf[..54].copy_from_slice(&bmp[..54]);
+        bf[10..14].copy_from_slice(&138u32.to_le_bytes());
+        bf[14..18].copy_from_slice(&124u32.to_le_bytes());
+        bf[30..34].copy_from_slice(&3u32.to_le_bytes());
+        for (i, m) in [0x00FF_0000u32, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000].iter().enumerate() {
+            bf[54 + i * 4..58 + i * 4].copy_from_slice(&m.to_le_bytes());
+        }
+        bf.extend_from_slice(&bmp[54..]);
+        assert_eq!(parse_bmp_square(&bf).unwrap().1, vec![10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 255, 100, 110, 120, 255]);
+        bf[54..58].copy_from_slice(&0u32.to_le_bytes()); // non-standard mask -> reject
+        assert!(parse_bmp_square(&bf).is_none());
         bmp[18..22].copy_from_slice(&2000i32.to_le_bytes());
         assert!(parse_bmp_square(&bmp).is_none());
     }

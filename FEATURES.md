@@ -27,7 +27,7 @@ RAM ~50 MB, no behavior regressions.
 | Rule | Requirement |
 |---|---|
 | Filename | Exactly `wheel.bmp`, in the **same folder as the exe** |
-| Format | BMP **32-bit with transparent background** (locked decision). A 24-bit BMP has no transparency, so it shows as a solid square box rotating over the pill |
+| Format | BMP **32-bit with transparent background** (locked decision). `BI_RGB` or `BI_BITFIELDS` with standard BGRA masks both accepted. A 24-bit BMP has no transparency, so it shows as a solid square box rotating over the pill |
 | Best size | **Square, 1:1** — `512×512` recommended, `256×256` minimum usable. Smaller = blurry when enlarged |
 | Max size | `1024×1024`. Larger files are rejected and the embedded wheel is used |
 | Centered | The wheel's center **must be the image's center** — cropping and rotation use the image middle. Off-center wheels get cut or rotate around the wrong point |
