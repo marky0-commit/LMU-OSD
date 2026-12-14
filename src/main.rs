@@ -846,15 +846,17 @@ impl eframe::App for App {
                         _ => YELLOW,
                     }
                 };
-                let gear_x = bx0 + total + rect.width() * 0.056;
+                let gear_x = bx0 + total + rect.width() * 0.050;
                 txt(p, Pos2::new(gear_x, cy), &gear_s, rect.height() * 0.40, gear_c);
                 let sx = gear_x + rect.width() * 0.068;
-                txt(p, Pos2::new(sx, cy - rect.height() * 0.10), &format!("{}", cur.speed_kph.round() as i32), rect.height() * 0.21, top_c);
+                // speed/km-h block centered on the gear height (top speed, bottom km/h)
+                txt(p, Pos2::new(sx, cy - rect.height() * 0.06), &format!("{}", cur.speed_kph.round() as i32), rect.height() * 0.21, top_c);
                 txt(p, Pos2::new(sx, cy + rect.height() * 0.12), "km/h", rect.height() * 0.09, Color32::from_rgb(150, 150, 155));
 
                 // steering wheel image, rotated by steering (2 triangles, cheap)
                 let wc = Pos2::new(rect.max.x - rect.height() / 2.0, cy);
-                let wr = rect.height() * 0.34;
+                // same 6px margin as the trace canvas top/bottom/right; never touches the canvas
+                let wr = rect.height() / 2.0 - 6.0;
                 let tex = &self.wheel;
                     let rot = cur.steering * 2.2;
                     let (sin, cos) = rot.sin_cos();

@@ -336,6 +336,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - GPU while driving (~2%): DWM transparent-window composition per presented frame. RAM/CPU caching cannot lower it; only frame cap or window size can. 30→25 fps ≈ −17%, 30→20 ≈ −33% at the cost of trace smoothness — owner decision, not changed.
 - Build: clippy clean (all targets), tests 2/2 PASS, release PASS 4.23 MB; smoke screenshot composition unchanged; config restored, debug artifacts removed.
 
+### 55. Gear/speed block centered; bigger wheel at canvas margin (2026-12-14)
+- Speed + `km/h` block was 4% of height too low: group center sat below the big gear. Speed moved up (`cy − 0.06h`, was `0.10h`) → with `km/h` at `cy + 0.12h` the two-line block is exactly centered on the gear.
+- Wheel enlarged from `0.34h` radius to `h/2 − 6` → same 6px top/bottom/right margin as the trace canvas, never touching it (was ~16% dead space top/bottom).
+- Gear+speed group shifted 0.006w left so 3-digit speeds keep ~1–5px clearance from the bigger wheel at all three scales.
+- Verified by screenshot: wheel spans pill height minus canvas margins; bars/trace/numbers unchanged. Build: clippy clean, tests 2/2, release PASS; config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
