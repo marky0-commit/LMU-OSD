@@ -12,9 +12,10 @@ Status: **working, v1.0.0 release in prep (owner-directed 2026-12-14), private r
 
 1. **Settings guide + outline toggle** (FEATURES item 6) — build, polish, owner-test.
 2. **Settings organization pass** (FEATURES item 7) — build, polish, owner-test.
-3. **Final perf numbers** (owner in LMU): CPU/GPU/RAM driving vs PRIORITIES budgets.
-4. **Release v1.0.0**: version bump to `1.0.0`, README final + owner screenshots, final clippy/test/release verification, tag `v1.0.0`, GitHub release with the single exe.
-- Deferred past v1: PNG/JPG support (owner picked none for v1), ABS/TC labels, trace source toggle (only if owner approves later).
+3. **Cleanup pass** (FEATURES item 8) — remove redundant/useless code + stale docs, full verification, nothing breaks.
+4. **Final perf numbers** (owner in LMU): CPU/GPU/RAM driving vs PRIORITIES budgets.
+5. **Release v1.0.0**: version bump to `1.0.0`, README final + owner screenshots, final clippy/test/release verification, tag `v1.0.0`, GitHub release with the single exe.
+- Deferred past v1: ABS/TC labels, trace source toggle (only if owner approves later).
 
 ## Known limits (accepted)
 

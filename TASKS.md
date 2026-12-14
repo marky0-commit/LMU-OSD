@@ -519,6 +519,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner: finish all remaining items now to release the first version. Decisions via Q&A: PNG/JPG = none for v1 (deferred), version = v1.0.0, item 6 extras = guide + outline toggle only (open-folder/preview deferred).
 - Sequence recorded in FEATURES (finish-all subsection) + PLAN Next queue: item 6 guide/outline toggle → item 7 settings organization → owner final perf numbers → release prep (bump 1.0.0, README/screenshots, tag v1.0.0, GitHub release). Each build still owner-tested before next (one-at-a-time rule intact).
 
+### 89. PNG item replaced by cleanup pass as last pre-release step (2026-12-14, no code)
+- Owner: remove PNG support from the list, replace with cleanup-everything last step (redundant/useless removal, verify nothing breaks). FEATURES item 8 PNG/JPEG → cleanup pass; finish-all sequence + PLAN queue updated (…→ organization → cleanup → perf numbers → release). PNG mentions remaining in FEATURES are historical format analysis + user-guide warning that PNG files won't load (BMP-only) — not planned support.
+- No code changed this turn.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

@@ -235,15 +235,18 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       if owner approves then), most-used controls visible first. Polish on top
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
-- [ ] **8. PNG/JPEG support — DEFERRED past v1.0.0** (owner picked none for v1,
-      2026-12-14; BMP-only ships in v1).
+- [ ] **8. Cleanup pass (last step before release)** — remove redundant/
+      useless code, dead comments, stale docs; align FEATURES/PLAN/README/
+      TASKS. Verify clippy clean, tests pass, release builds, full smoke
+      (launch, settings, tray, hide/show, bg+wheel) — behavior identical,
+      nothing breaks.
 
 ### Finish-all to v1.0.0 (owner-directed 2026-12-14)
 
 Sequence, one at a time with owner test between: item 6 (guide + outline
-toggle) → item 7 (settings organization) → final perf numbers (owner) →
-release prep (version bump `1.0.0`, README + owner screenshots, final
-verification, tag `v1.0.0`, GitHub release). Item 9 (perf fix) already built.
+toggle) → item 7 (settings organization) → item 8 (cleanup pass) → final
+perf numbers (owner) → release prep (version bump `1.0.0`, README + owner
+screenshots, final verification, tag `v1.0.0`, GitHub release). Item 9 (perf fix) already built.
 - [x] **9. Performance fix: settings-viewport repaint churn (owner-added last)** —
       always-registered Settings viewport defaulted to immediate repaint,
       spinning the root loop at vsync (owner saw ~5% CPU / 3% GPU).
