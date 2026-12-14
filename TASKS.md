@@ -388,6 +388,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
   scope = pill background only (canvas/bar tracks stay solid `TRACK_C`); format = BMP only first; background = center cover-crop, never stretch; dim slider 0–90% default 60%; wheel = center-crop to square; wheel transparency = 32-bit alpha; reload = live (~1 s).
 - Replaced the "Open decisions" section with "Decisions locked by owner"; fixed stale whole-pill wording in scope/canvas/suggested-order and hardened the wheel-format guide row.
 
+### 63. One-feature-at-a-time rule + work list (2026-12-14)
+- Owner rule, recorded in `PRIORITIES.md` process rules (owner explicitly instructed editing that file): build/polish/verify/owner-test ONE feature completely before next; never batch multiple features; if owner or assistant tries to break it, assistant must scold/call it out and stop until exactly one feature is queued.
+- `FEATURES.md` "Suggested order" replaced with a checkbox work list in execution order: (1) wheel skin, (2) background image, (3) optional PNG/JPEG — each finished before next starts.
+- No code built. Owner will ask his pre-build question next; build still pending that.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

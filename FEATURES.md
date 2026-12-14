@@ -180,12 +180,17 @@ Cost: shares the BMP loader from feature 1, ~10 extra lines. No measurable perf 
 
 ---
 
-## Suggested order
+## Work list — one feature at a time (owner rule)
 
-1. Feature 2 (wheel skin) — small, shares all the loader work, immediately visible.
-2. Feature 1, BMP only first, pill-bg-only scope (canvas/bar tracks stay solid),
-   center cover-crop + dim slider (default 60%).
-3. Optional PNG/JPEG support if exe size stays under budget.
+Do in this order. Finish, polish, verify, and owner-test each item completely
+before touching the next. Never batch items (see `PRIORITIES.md` process rules).
+
+- [ ] **1. Wheel skin** — custom `wheel.bmp` (32-bit alpha, center-crop square,
+      live reload). Smallest slice; shares the BMP loader with item 2.
+- [ ] **2. Background image** — custom `bg.bmp`, BMP only first, pill-bg-only
+      scope (canvas/bar tracks stay solid), center cover-crop + dim slider
+      (default 60%), live reload.
+- [ ] **3. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
 
 ## Decisions locked by owner (2026-12-14)
 

@@ -29,6 +29,11 @@ instruction from the owner (Mark Harvey Dolera). Future work must obey it.
 
 ## Process rules
 
+- **One feature at a time (owner rule, strict):** build, polish, verify, and
+  owner-test ONE feature completely before starting the next. Never work on
+  multiple features in the same change or batch. If the owner or the assistant
+  tries to break this rule, the assistant must scold/call it out immediately
+  and stop until exactly one feature is queued.
 - Verify every change: `cargo clippy` clean, `cargo build --release`, smoke-launch both exes.
 - Append outcome to `TASKS.md` after every task; keep `PLAN.md` current.
 - Never launch LMU or simulate a session — owner tests live.
