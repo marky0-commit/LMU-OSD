@@ -1,4 +1,4 @@
-ca# LMU-OSD
+# LMU-OSD
 
 <p align="center"><img src="assets/logo.png" width="128" alt="LMU-OSD logo"></p>
 
@@ -6,7 +6,7 @@ Ultra-lightweight, standalone Windows desktop telemetry overlay for
 **Le Mans Ultimate** (`LMU_Data` shared memory), written in Rust with
 `eframe` (`egui`) + `windows-sys`. No WebView, no heavy dependencies.
 
-Status: **pre-release (v1.0.0 in preparation)**.
+Status: **v1.0.0 released 2026-12-14**.
 
 ## Features
 
@@ -17,8 +17,8 @@ Status: **pre-release (v1.0.0 in preparation)**.
 - Reads `LMU_Data` shared memory in a background thread at 60Hz under the
   SDK spin-lock; graceful waiting state when LMU is not running.
 - Built-in settings window + system-tray icon/menu (Show/Hide, Settings,
-  Quit): size, locked/click-through, auto-hide off-track, opacity.
-  Changes apply instantly. Single exe — no separate settings app.
+  Quit): size, locked/click-through, auto-hide off-track, opacity,
+  background dim, text outline. Changes apply instantly. Single exe — no separate settings app.
 - Portable config: `lmu-osd-config.txt` stored beside the exe. Optional
   custom wheel image: drop a 32-bit BMP named `wheel.bmp` beside the exe
   (square, centered - rules in `FEATURES.md`); embedded wheel is the default.

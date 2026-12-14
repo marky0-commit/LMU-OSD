@@ -590,6 +590,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 ### 103. Decision: keep 30fps cap (2026-12-14, no code)
 - Owner considered 20fps to cut driving CPU/GPU (~33% saving) and declined: keep 30fps smoothness. §102 optimizations stand as the perf baseline; idle/hidden remains ~0%.
 
+### 104. v1.0.0 released (2026-12-14)
+- Owner: everything good, keep as-is, release now. Version bumped 0.1.0→1.0.0 (Cargo.toml/lock), README status + settings list finalized (also fixed stray `ca` prefix on README title), PLAN status → released, tag `v1.0.0` pushed.
+- Screenshot: owner's attached in-game capture was not present anywhere on disk (searched Temp/Downloads; lean-terminal paste path doesn't resolve here) — README screenshot section lands in a follow-up commit once owner drops the file at `assets\screenshot.png`. No placeholder/broken image shipped.
+- Final verification before tag: clippy clean, tests 5/5, release build PASS (exe ~4.19 MB, icon embedded). GitHub *release page* creation needs `gh` (not installed) or web UI — tag pushed; owner creates release page attaching `target\release\lmu-osd.exe` (or installs gh + auth, then one command).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

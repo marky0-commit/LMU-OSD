@@ -1,6 +1,6 @@
 [package]
 name = "lmu-osd"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 description = "LMU-OSD — lightweight input telemetry overlay for Le Mans Ultimate (egui + shared memory)"
 license = "MIT"
