@@ -19,7 +19,9 @@ Status: **work in progress** — no releases yet.
   Changes apply instantly. Single exe — no separate settings app.
 - Portable config: `lmu-overlay-config.txt` stored beside the exe. Optional
   custom wheel image: drop a 32-bit BMP named `wheel.bmp` beside the exe
-  (square, centered — rules in `FEATURES.md`); embedded wheel is the default.
+  (square, centered - rules in `FEATURES.md`); embedded wheel is the default.
+  Optional background: drop a BMP named `bg.bmp` beside the exe (whole pill,
+  top-cropped, never stretched; dim slider in Settings).
 - Release profile tuned (`lto`, `codegen-units = 1`, `strip`) — overlay
   exe is ~4.0 MB. Near-zero CPU/GPU when idle; repaint only on new
   telemetry samples, capped at 30fps while driving.
@@ -58,7 +60,7 @@ stays portable — copy it anywhere and settings travel with it.
 | `src/lib.rs` | Shared portable config load/save |
 | `assets/wheel.rgba` | Embedded steering-wheel texture (128×128 RGBA) |
 | `TASKS.md` | Development task log |
-| `FEATURES.md` | Requested-but-unbuilt features (custom background / wheel image) |
+| `FEATURES.md` | Custom-image guide + feature work list |
 
 ## License
 

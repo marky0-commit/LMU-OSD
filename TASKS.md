@@ -445,6 +445,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner requested a final organize-settings step after features land in Settings. Added as item 5 (after guide/controls item 4, before optional PNG/JPEG renumbered to 6): logical order incl. bg dim, consistent spacing/labels, no duplicates, fits without clipping, most-used first; polish over item-2 design, not a redo; same perf guardrails.
 - Starts only after items 3+4 are built and owner-tested (one-at-a-time rule).
 
+### 74. Item 3 built: custom whole-pill background image (2026-12-14)
+- `bg.bmp` beside exe via shared BMP decode (BI_RGB/BI_BITFIELDS standard masks): cap 4096/side, 2,097,152 px total. Cover-crop to pill 43:10 in pixels — top-anchored vertical (upper focal), centered horizontal, never stretch. Draw stack: image → dim scrim (`bg_dim` slider 0–90%, default 60%, persisted in config) → semi-dark canvas/tracks (≈50% TRACK_C) → opaque telemetry. No bg/invalid → exact previous solid look.
+- Config: `bg_dim` in lib (default 60, clamp 0–90) wired through UiSettings, save_cfg, live config reload, settings-apply diff. Live bg reload in 1 s watcher (add/swap/delete).
+- Verified: clippy clean, tests 4/4 (cover-crop added), release 4.07 MB. Live sequence: solid → dropped test bg (purple/cyan, top-crop: bottom orange absent, muted at dim 60) → config `bg_dim=0` vivid live → deleted bg → solid restored. Settings screenshot: Background dim slider fits 420×320 layout. Test bg removed, config restored, owner's `wheel.bmp` untouched. Owner anime-bg live test pending; item 4 not started.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

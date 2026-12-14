@@ -55,12 +55,18 @@ const WHEEL_RGBA: &[u8] = include_bytes!("../assets/wheel.rgba"); // grey bg key
 const _: () = assert!(WHEEL_RGBA.len() == WHEEL_PX * WHEEL_PX * 4);
 const WHEEL_MAX: usize = 1024; // custom wheel.bmp reject above this (fallback = embedded)
 
-/// Custom wheel lives beside the exe, like the portable config.
-fn wheel_path() -> std::path::PathBuf {
+/// Files beside the exe (portable, like the config).
+fn exe_adjacent(name: &str) -> std::path::PathBuf {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
-        return dir.join("wheel.bmp");
+        return dir.join(name);
     }
-    std::path::PathBuf::from("wheel.bmp")
+    std::path::PathBuf::from(name)
+}
+fn wheel_path() -> std::path::PathBuf {
+    exe_adjacent("wheel.bmp")
+}
+fn bg_path() -> std::path::PathBuf {
+    exe_adjacent("bg.bmp")
 }
 
 fn embedded_wheel() -> egui::ColorImage {
@@ -73,9 +79,10 @@ fn load_wheel_bmp(path: &std::path::Path) -> Option<egui::ColorImage> {
     Some(egui::ColorImage::from_rgba_unmultiplied([w, h], &pixels))
 }
 
-/// Parse a 24/32-bit BMP (BI_RGB, or BI_BITFIELDS with standard BGRA masks),
-/// Returns ([side, side], RGBA pixels). None on anything unsupported/oversized.
-fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
+/// Decode a 24/32-bit BMP (BI_RGB, or BI_BITFIELDS with standard BGRA masks) to
+/// top-down RGBA. None on anything unsupported/oversized (>max_dim either side,
+/// or >max_pixels total).
+fn decode_bmp(d: &[u8], max_dim: usize, max_pixels: usize) -> Option<(usize, usize, Vec<u8>)> {
     let u16le = |o: usize| -> Option<u16> { Some(u16::from_le_bytes(d.get(o..o + 2)?.try_into().ok()?)) };
     let u32le = |o: usize| -> Option<u32> { Some(u32::from_le_bytes(d.get(o..o + 4)?.try_into().ok()?)) };
     let i32le = |o: usize| -> Option<i32> { Some(i32::from_le_bytes(d.get(o..o + 4)?.try_into().ok()?)) };
@@ -111,7 +118,7 @@ fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
         _ => return None,
     }
     let (w, h) = (w_i as usize, h_i.unsigned_abs() as usize);
-    if w > WHEEL_MAX || h > WHEEL_MAX {
+    if w > max_dim || h > max_dim || w.saturating_mul(h) > max_pixels {
         return None;
     }
     let bpp_bytes = (bpp / 8) as usize;
@@ -119,16 +126,13 @@ fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
     if offset.checked_add(stride.checked_mul(h)?)? > d.len() {
         return None;
     }
-    let side = w.min(h);
-    let (x0, y0) = ((w - side) / 2, (h - side) / 2);
     let top_down = h_i < 0;
-    let mut out = vec![0u8; side * side * 4];
-    for oy in 0..side {
-        let iy = y0 + oy; // from top
-        let row = offset + (if top_down { iy } else { h - 1 - iy }) * stride;
-        for ox in 0..side {
-            let p = row + (x0 + ox) * bpp_bytes;
-            let i = (oy * side + ox) * 4;
+    let mut out = vec![0u8; w * h * 4];
+    for oy in 0..h {
+        let row = offset + (if top_down { oy } else { h - 1 - oy }) * stride;
+        for ox in 0..w {
+            let p = row + ox * bpp_bytes;
+            let i = (oy * w + ox) * 4;
             out[i] = d[p + 2]; // R
             out[i + 1] = d[p + 1]; // G
             out[i + 2] = d[p]; // B
@@ -141,7 +145,48 @@ fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
             *a = 255;
         }
     }
+    Some((w, h, out))
+}
+
+/// Wheel: decode then center-crop to a square (never stretch).
+fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
+    let (w, h, px) = decode_bmp(d, WHEEL_MAX, WHEEL_MAX * WHEEL_MAX)?;
+    let side = w.min(h);
+    let (x0, y0) = ((w - side) / 2, (h - side) / 2);
+    let mut out = vec![0u8; side * side * 4];
+    for oy in 0..side {
+        let s = ((y0 + oy) * w + x0) * 4;
+        out[oy * side * 4..(oy + 1) * side * 4].copy_from_slice(&px[s..s + side * 4]);
+    }
     Some(([side, side], out))
+}
+
+const BG_MAX_DIM: usize = 4096;
+const BG_MAX_PIXELS: usize = 2_097_152; // ~2048x1024 / 1080p-class wallpapers, phone photos rejected
+
+fn load_bg_bmp(path: &std::path::Path) -> Option<egui::ColorImage> {
+    let data = std::fs::read(path).ok()?;
+    let (w, h, px) = decode_bmp(&data, BG_MAX_DIM, BG_MAX_PIXELS)?;
+    let (size, pixels) = cover_crop(w, h, &px);
+    Some(egui::ColorImage::from_rgba_unmultiplied(size, &pixels))
+}
+
+/// Cover-crop to pill aspect 43:10 (430x100). Top-anchored vertical (upper
+/// focal: faces/top kept), centered horizontal. Never stretches; aspect error
+/// <1px from integer rounding.
+fn cover_crop(w: usize, h: usize, px: &[u8]) -> ([usize; 2], Vec<u8>) {
+    let (vw, vh, x0) = if w * 10 > h * 43 {
+        let vw = ((h * 43 + 5) / 10).clamp(1, w);
+        (vw, h, (w - vw) / 2)
+    } else {
+        (w, ((w * 10 + 21) / 43).clamp(1, h), 0)
+    };
+    let mut out = vec![0u8; vw * vh * 4];
+    for oy in 0..vh {
+        let s = (oy * w + x0) * 4;
+        out[oy * vw * 4..(oy + 1) * vw * 4].copy_from_slice(&px[s..s + vw * 4]);
+    }
+    ([vw, vh], out)
 }
 
 /// Player vehicle: only the fields the overlay reads, with opaque padding for the rest.
@@ -444,6 +489,7 @@ struct App {
     last_bits: Option<u64>,
     last_connected: bool,
     wheel: egui::TextureHandle,
+    bg_tex: Option<egui::TextureHandle>, // custom bg.bmp texture; None = solid default look
     last_outer: Option<Rect>,
     saved_pos: Option<Pos2>,
     last_save: std::time::Instant,
@@ -458,6 +504,7 @@ struct App {
     forced_hidden: bool,
     cfg_mtime: Option<std::time::SystemTime>,
     wheel_mtime: Option<std::time::SystemTime>,
+    bg_mtime: Option<std::time::SystemTime>,
     cfg_check: std::time::Instant,
     applied_pct: u32,
     visible_until: std::time::Instant,
@@ -466,12 +513,13 @@ struct App {
 }
 
 impl App {
-    fn new(shared: Arc<Mutex<Shared>>, wheel: egui::TextureHandle, settings: UiSettings, tray_rx: std::sync::mpsc::Receiver<TrayEvent>, tray_hwnd: HWND) -> Self {
+    fn new(shared: Arc<Mutex<Shared>>, wheel: egui::TextureHandle, bg_tex: Option<egui::TextureHandle>, settings: UiSettings, tray_rx: std::sync::mpsc::Receiver<TrayEvent>, tray_hwnd: HWND) -> Self {
         Self {
             shared,
             last_bits: None,
             last_connected: false,
             wheel,
+            bg_tex,
             settings: Arc::new(Mutex::new(settings)),
             applied_settings: settings,
             tray_rx,
@@ -486,6 +534,7 @@ impl App {
             is_hidden: false,
             cfg_mtime: std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok(),
             wheel_mtime: std::fs::metadata(wheel_path()).and_then(|m| m.modified()).ok(),
+            bg_mtime: std::fs::metadata(bg_path()).and_then(|m| m.modified()).ok(),
             cfg_check: std::time::Instant::now(),
             applied_pct: u32::MAX,
             visible_until: std::time::Instant::now() + Duration::from_secs(3),
@@ -504,6 +553,7 @@ impl App {
             scale_idx: st.scale_idx,
             autohide: st.autohide,
             opacity: st.opacity_pct,
+            bg_dim: st.bg_dim_pct,
         });
         self.cfg_mtime = std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok();
     }
@@ -523,6 +573,7 @@ struct UiSettings {
     scale_idx: usize,
     autohide: bool,
     opacity_pct: u32,
+    bg_dim_pct: u32,
     close_requested: bool,
     quit_requested: bool,
 }
@@ -759,7 +810,8 @@ impl eframe::App for App {
                 let changed = c.locked != st2.locked
                     || c.scale_idx != st2.scale_idx
                     || c.autohide != st2.autohide
-                    || c.opacity != st2.opacity_pct;
+                    || c.opacity != st2.opacity_pct
+                    || c.bg_dim != st2.bg_dim_pct;
                 if changed {
                     self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                     let lock_changed = c.locked != st2.locked;
@@ -767,6 +819,7 @@ impl eframe::App for App {
                     st2.locked = c.locked;
                     st2.autohide = c.autohide;
                     st2.opacity_pct = c.opacity;
+                    st2.bg_dim_pct = c.bg_dim;
                     st2.scale_idx = c.scale_idx;
                     drop(st2);
                     if lock_changed {
@@ -784,6 +837,12 @@ impl eframe::App for App {
                 self.wheel_mtime = wmt;
                 let img = load_wheel_bmp(&wheel_path()).unwrap_or_else(embedded_wheel);
                 self.wheel = ctx.load_texture("wheel", img, egui::TextureOptions::LINEAR);
+            }
+            // live-reload custom bg.bmp; missing/corrupt/oversized -> solid default look
+            let bmt = std::fs::metadata(bg_path()).and_then(|m| m.modified()).ok();
+            if bmt != self.bg_mtime {
+                self.bg_mtime = bmt;
+                self.bg_tex = load_bg_bmp(&bg_path()).map(|img| ctx.load_texture("bg", img, egui::TextureOptions::LINEAR));
             }
         }
         // Window-level opacity (LWA_ALPHA): DWM blends whole window even over fullscreen flip surfaces,
@@ -853,8 +912,17 @@ impl eframe::App for App {
                 let rect = ui.available_rect_before_wrap();
                 let p = ui.painter();
 
-                // outer pill: plain rectangle (semicircle cap removed — rectangle avoids shape/clip issues)
-                p.rect_filled(rect, Rounding::ZERO, Color32::from_rgba_unmultiplied(18, 18, 20, 242));
+                // outer pill: custom bg image (whole pill) + dim scrim, else solid default.
+                // Telemetry below draws opaque over both, so data stays vivid.
+                if let Some(bg) = &self.bg_tex {
+                    p.image(bg.id(), rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                    let dim_a = (st.bg_dim_pct as f32 / 100.0 * 255.0) as u8;
+                    if dim_a > 0 {
+                        p.rect_filled(rect, Rounding::ZERO, Color32::from_black_alpha(dim_a));
+                    }
+                } else {
+                    p.rect_filled(rect, Rounding::ZERO, Color32::from_rgba_unmultiplied(18, 18, 20, 242));
+                }
                 // no pill stroke: 1px arc stroke tessellates into dotted white dashes (feathering off)
 
                 // minimal: no handle/label. Drag anywhere on pill when unlocked.
@@ -871,8 +939,9 @@ impl eframe::App for App {
                     Pos2::new(rect.min.x + 6.0, rect.min.y + 6.0),
                     Pos2::new(rect.min.x + 6.0 + rect.width() * 0.495, rect.max.y - 6.0),
                 );
-                // canvas matches bar tracks; lines keep original pedal colors
-                p.rect_filled(trace, Rounding::ZERO, TRACK_C);
+                // canvas matches bar tracks; semi-dark over bg image, solid otherwise
+                let track_c = if self.bg_tex.is_some() { Color32::from_rgba_unmultiplied(44, 44, 48, 128) } else { TRACK_C };
+                p.rect_filled(trace, Rounding::ZERO, track_c);
                 for f in [0.25f32, 0.5, 0.75] {
                     let y = trace.bottom() - f * trace.height();
                     p.line_segment(
@@ -964,7 +1033,7 @@ impl eframe::App for App {
                     let x = bx0 + i as f32 * (bar_w + gap);
                     txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c });
                     let track = Rect::from_min_size(Pos2::new(x, bar_top), Vec2::new(bar_w, bar_h));
-                    p.rect_filled(track, Rounding::ZERO, TRACK_C);
+                    p.rect_filled(track, Rounding::ZERO, track_c);
                     let fill_h = v * bar_h;
                     if fill_h > 0.5 {
                         let fill = Rect::from_min_max(
@@ -1041,15 +1110,15 @@ impl eframe::App for App {
                         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(15.5));
                         ui.style_mut().text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(15.5));
                         ui.style_mut().text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
-                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 3.0);
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 2.0);
                         ui.spacing_mut().button_padding = egui::vec2(10.0, 4.0);
                         ui.spacing_mut().slider_width = 280.0;
                         let mut st = st_arc.lock().unwrap();
                         ui.heading("LMU Overlay Settings");
                         ui.separator();
                         ui.label(egui::RichText::new("Display").strong().size(16.5));
-                        ui.label("Size");
                         ui.horizontal(|ui| {
+                            ui.label("Size");
                             for (i, label) in ["Small", "Normal", "Large"].iter().enumerate() {
                                 if ui.selectable_label(st.scale_idx == i, *label).clicked() {
                                     st.scale_idx = i;
@@ -1058,6 +1127,8 @@ impl eframe::App for App {
                         });
                         ui.label("Opacity");
                         ui.add(egui::Slider::new(&mut st.opacity_pct, 30..=100).suffix("%"));
+                        ui.label("Background dim");
+                        ui.add(egui::Slider::new(&mut st.bg_dim_pct, 0..=90).suffix("%"));
                         ui.separator();
                         ui.label(egui::RichText::new("Behavior").strong().size(16.5));
                         ui.checkbox(&mut st.locked, "Locked (click-through)");
@@ -1097,7 +1168,8 @@ impl eframe::App for App {
             let changed = cur.locked != self.applied_settings.locked
                 || cur.scale_idx != self.applied_settings.scale_idx
                 || cur.autohide != self.applied_settings.autohide
-                || cur.opacity_pct != self.applied_settings.opacity_pct;
+                || cur.opacity_pct != self.applied_settings.opacity_pct
+                || cur.bg_dim_pct != self.applied_settings.bg_dim_pct;
             if changed {
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                 if cur.locked != self.applied_settings.locked {
@@ -1178,14 +1250,16 @@ fn main() -> eframe::Result<()> {
             cc.egui_ctx.tessellation_options_mut(|o| o.feathering = false);
             let img = load_wheel_bmp(&wheel_path()).unwrap_or_else(embedded_wheel);
             let wheel = cc.egui_ctx.load_texture("wheel", img, egui::TextureOptions::LINEAR);
+            let bg_tex = load_bg_bmp(&bg_path()).map(|img| cc.egui_ctx.load_texture("bg", img, egui::TextureOptions::LINEAR));
             let s2 = shared.clone();
             let rctx = cc.egui_ctx.clone();
             std::thread::spawn(move || reader(s2, rctx));
-            Ok(Box::new(App::new(shared, wheel, UiSettings {
+            Ok(Box::new(App::new(shared, wheel, bg_tex, UiSettings {
                 locked: cfg.locked,
                 scale_idx: cfg.scale_idx,
                 autohide: cfg.autohide,
                 opacity_pct: cfg.opacity,
+                bg_dim_pct: cfg.bg_dim,
                 close_requested: false,
                 quit_requested: false,
             }, trx, tray_hwnd)))
@@ -1195,7 +1269,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_bmp_square, trace_x, Sample};
+    use super::{cover_crop, parse_bmp_square, trace_x, Sample};
     use eframe::egui::{pos2, Rect};
 
     #[test]
@@ -1260,5 +1334,28 @@ mod tests {
         assert!(parse_bmp_square(&bf).is_none());
         bmp[18..22].copy_from_slice(&2000i32.to_le_bytes());
         assert!(parse_bmp_square(&bmp).is_none());
+    }
+
+    #[test]
+    fn cover_crop_top_anchored_no_stretch() {
+        // patterned RGBA: R encodes x, G encodes y
+        let mk = |w: usize, h: usize| -> Vec<u8> {
+            let mut v = Vec::new();
+            for y in 0..h {
+                for x in 0..w {
+                    v.extend_from_slice(&[x as u8, y as u8, 0, 255]);
+                }
+            }
+            v
+        };
+        // wide 10x2 (aspect 5.0 > 4.3): center crop to 9x2 (rows kept, x0=0? (10-9)/2=0)
+        let (size, out) = cover_crop(10, 2, &mk(10, 2));
+        assert_eq!(size, [9, 2]);
+        assert_eq!(out[0], 0); // first kept column x=0 (x0=(10-9)/2=0)
+        assert_eq!(out[1], 0);
+        // tall 2x10: top-anchored crop to 2x1 (vh = round(20/43)=0 -> clamp 1), keeps top row
+        let (size, out) = cover_crop(2, 10, &mk(2, 10));
+        assert_eq!(size, [2, 1]);
+        assert_eq!(out, vec![0, 0, 0, 255, 1, 0, 0, 255]); // top row only (y=0)
     }
 }
