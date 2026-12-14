@@ -12,11 +12,12 @@ use std::{
     time::Duration,
 };
 
-use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Rounding, Stroke, Vec2, ViewportBuilder,
     ViewportCommand,
 };
+use lmu_telemetry_overlay::{load_config, save_config, Config, BASE_SIZE, SCALES};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM},
@@ -33,9 +34,9 @@ use windows_sys::{
             DestroyWindow, EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
             GetWindowThreadProcessId, IsWindow, LoadIconW, PostMessageW, RegisterClassW, SetForegroundWindow,
             SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx,
-            IDI_APPLICATION, GWL_EXSTYLE, LWA_ALPHA, MF_STRING, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD,
-            TPM_RIGHTBUTTON, WM_CONTEXTMENU, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED,
-            WNDCLASSW,
+            IDI_APPLICATION, GWL_EXSTYLE, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE,
+            SWP_NOZORDER, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
+            WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
         },
     },
 };
@@ -52,41 +53,37 @@ const HISTORY: usize = 300; // ~5 s @ 60 Hz
 const WHEEL_PX: usize = 256;
 const WHEEL_RGBA: &[u8] = include_bytes!("../assets/wheel.rgba"); // grey bg keyed transparent
 const _: () = assert!(WHEEL_RGBA.len() == WHEEL_PX * WHEEL_PX * 4);
-use lmu_telemetry_overlay::{load_config, save_config, Config, BASE_SIZE, SCALES};
 
-/// Player vehicle, exact offsets only — wheels/other fields opaque (YAGNI).
+/// Player vehicle: only the fields the overlay reads, with opaque padding for the rest.
 /// abs_active @746 = ABS actively modulating now; ABS assist setting is @756.
 #[repr(C, packed(4))]
 #[derive(Clone, Copy)]
-#[allow(dead_code)]
 struct Vehicle {
-    id: i32,                    // 0
-    delta_time: f64,            // 4
-    elapsed: f64,               // 12
-    _unused1: [u8; 164],        // 20..184 (lap, names, pos)
-    local_vel: [f64; 3],        // 184
-    _unused2: [u8; 144],        // 208..352 (accel, ori, rot)
-    gear: i32,                  // 352: -1 R, 0 N, 1.. forward
-    _unused3: [u8; 32],         // 356..388 (rpm, temps, clutch_rpm)
-    unfiltered_throttle: f64,   // 388
-    unfiltered_brake: f64,      // 396
-    unfiltered_steering: f64,   // 404
-    unfiltered_clutch: f64,     // 412
-    filtered_throttle: f64,     // 420
-    filtered_brake: f64,        // 428
-    filtered_steering: f64,     // 436
-    filtered_clutch: f64,       // 444
-    steering_shaft_torque: f64, // 452 Nm (layout only, unused)
-    _unused4: [u8; 286],        // 460..746
-    abs_active: u8,             // 746
-    _suffix: [u8; 1_141],       // ..1888
+    _unused0: [u8; 12],       // 0..12 (id, delta_time)
+    elapsed: f64,             // 12: game time, trace x-axis
+    _unused1: [u8; 164],      // 20..184 (lap, names, pos)
+    local_vel: [f64; 3],      // 184
+    _unused2: [u8; 144],      // 208..352 (accel, ori, rot)
+    gear: i32,                // 352: -1 R, 0 N, 1.. forward
+    _unused3: [u8; 32],       // 356..388 (rpm, temps, clutch_rpm)
+    unfiltered_throttle: f64, // 388
+    unfiltered_brake: f64,    // 396
+    _unused4: [u8; 8],        // 404..412 (unfiltered steering)
+    unfiltered_clutch: f64,   // 412: torn-read sanity check only
+    _unused5: [u8; 16],       // 420..436 (filtered throttle, brake)
+    filtered_steering: f64,   // 436
+    _unused6: [u8; 302],      // 444..746 (filtered clutch, shaft torque)
+    abs_active: u8,           // 746
+    _unused7: [u8; 1_141],    // 747..1888
 }
 
+const _: () = assert!(offset_of!(Vehicle, elapsed) == 12);
 const _: () = assert!(offset_of!(Vehicle, local_vel) == 184);
 const _: () = assert!(offset_of!(Vehicle, gear) == 352);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_throttle) == 388);
+const _: () = assert!(offset_of!(Vehicle, unfiltered_brake) == 396);
+const _: () = assert!(offset_of!(Vehicle, unfiltered_clutch) == 412);
 const _: () = assert!(offset_of!(Vehicle, filtered_steering) == 436);
-const _: () = assert!(offset_of!(Vehicle, steering_shaft_torque) == 452);
 const _: () = assert!(offset_of!(Vehicle, abs_active) == 746);
 const _: () = assert!(std::mem::size_of::<Vehicle>() == VEHICLE_SIZE);
 
@@ -261,10 +258,7 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
     let mut last_elapsed: Option<u64> = None;
     loop {
         let Some(mut map) = Mapping::open() else {
-            {
-                let mut g = shared.lock().unwrap();
-                g.connected = false;
-            }
+            shared.lock().unwrap().connected = false;
             std::thread::sleep(Duration::from_millis(500));
             continue;
         };
@@ -429,7 +423,6 @@ impl App {
         delete_tray_icon(self.tray_hwnd);
         std::process::exit(0);
     }
-
 }
 
 #[derive(Clone, Copy)]
@@ -550,10 +543,10 @@ fn create_tray_window() -> HWND {
         };
         RegisterClassW(&wc);
         let hwnd = CreateWindowExW(
-            0x0000_0080, // WS_EX_TOOLWINDOW: no taskbar/alt-tab entry
+            WS_EX_TOOLWINDOW, // no taskbar/alt-tab entry
             class_name.as_ptr(),
             class_name.as_ptr(),
-            0x8000_0000, // WS_POPUP
+            WS_POPUP,
             -32000,
             -32000,
             1,
@@ -702,7 +695,7 @@ impl eframe::App for App {
                 let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
                 if ex & WS_EX_LAYERED as isize == 0 {
                     SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED as isize);
-                    SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020);
+                    SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
                     self.applied_pct = u32::MAX;
                 }
             }
@@ -915,24 +908,24 @@ impl eframe::App for App {
                 // same 6px margin as the trace canvas top/bottom/right; never touches the canvas
                 let wr = rect.height() / 2.0 - 6.0;
                 let tex = &self.wheel;
-                    let rot = cur.steering * 2.2;
-                    let (sin, cos) = rot.sin_cos();
-                    let corners = [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
-                    let uvs = [(0.0f32, 0.0f32), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
-                    let vertices = corners
-                        .iter()
-                        .zip(uvs)
-                        .map(|(&(x, y), (u, v))| egui::epaint::Vertex {
-                            pos: wc + Vec2::new(x * cos - y * sin, x * sin + y * cos) * wr,
-                            uv: Pos2::new(u, v),
-                            color: Color32::WHITE,
-                        })
-                        .collect();
-                    p.add(egui::epaint::Shape::mesh(egui::epaint::Mesh {
-                        indices: vec![0, 1, 2, 0, 2, 3],
-                        vertices,
-                        texture_id: tex.id(),
-                    }));
+                let rot = cur.steering * 2.2;
+                let (sin, cos) = rot.sin_cos();
+                let corners = [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+                let uvs = [(0.0f32, 0.0f32), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
+                let vertices = corners
+                    .iter()
+                    .zip(uvs)
+                    .map(|(&(x, y), (u, v))| egui::epaint::Vertex {
+                        pos: wc + Vec2::new(x * cos - y * sin, x * sin + y * cos) * wr,
+                        uv: Pos2::new(u, v),
+                        color: Color32::WHITE,
+                    })
+                    .collect();
+                p.add(egui::epaint::Shape::mesh(egui::epaint::Mesh {
+                    indices: vec![0, 1, 2, 0, 2, 3],
+                    vertices,
+                    texture_id: tex.id(),
+                }));
             });
         if self.show_settings {
             let st_arc = self.settings.clone();

@@ -357,6 +357,15 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Verified: launch → settings visible + foreground; close → gone; tray Settings → visible + foreground (own test passed); tray menu reports the overlay tray window as foreground owner (click-swallow fixed); Quit path unchanged and still exits. Overlay rendering unchanged (smoke screenshot). clippy clean, tests 2/2, release 4.23 MB.
 - Cleanup: dropped `HWND_MESSAGE` and the dead `TRAY_OWNER` static path, single `force_foreground` helper shared by tray + settings, TODO-free diff, README usage line updated.
 
+### 58. Full cleanup before next features (2026-12-14)
+- `Vehicle` now declares only fields the overlay reads (`elapsed`, `local_vel`, `gear`, unfiltered throttle/brake/clutch, filtered steering, `abs_active`); the dead `id`, `delta_time`, unfiltered steering, filtered throttle/brake/clutch and `steering_shaft_torque` fields became explicit padding. Dropped the `#[allow(dead_code)]`; every offset and the 1_888 B size are still compile-asserted.
+- Reader: flattened a redundant lock block. Moved the `lmu_telemetry_overlay` import up with the others. Fixed stray over-indentation in the wheel mesh block and a double blank line.
+- Win32: magic numbers replaced by named constants (`WS_EX_TOOLWINDOW`, `WS_POPUP`, `SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED`).
+- `Cargo.toml`: sections spaced, features sorted one per line, added `description`/`license`/`publish = false`. No dependency or feature removed (all still used).
+- `.gitignore`: dropped the line covered by `*.log`.
+- `PLAN.md`: settings window is documented as opening with the overlay.
+- Verified: clippy clean, tests 2/2, release 4.23 MB unchanged; smoke run (settings closed) renders the pill exactly as before. Config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
