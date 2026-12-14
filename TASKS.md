@@ -587,6 +587,9 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Measured with live LMU data present (owner machine, pits): 0.531s CPU/10s ≈5.3% of one core ≈1.8ms/frame all-in. Remaining levers if owner wants lower: fps cap 30→20 (-33% CPU+GPU, less smooth) and/or trace stride-2 sampling (-~30% tessellation, ABS blips <60ms could be missed). Not applied — owner pick.
 - Verified: clippy clean, tests 5/5, release PASS; screenshots text outline/colors correct with new layout path, settings normal.
 
+### 103. Decision: keep 30fps cap (2026-12-14, no code)
+- Owner considered 20fps to cut driving CPU/GPU (~33% saving) and declined: keep 30fps smoothness. §102 optimizations stand as the perf baseline; idle/hidden remains ~0%.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
