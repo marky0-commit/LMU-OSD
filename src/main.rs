@@ -21,7 +21,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM},
-        Graphics::Gdi::{CreateBitmap, CreateDIBSection, DeleteObject, UpdateWindow, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS},
+        Graphics::Gdi::UpdateWindow,
         System::{
             Memory::{
                 MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, MEMORY_MAPPED_VIEW_ADDRESS,
@@ -31,11 +31,11 @@ use windows_sys::{
         },
         UI::Shell::{Shell_NotifyIconW, NOTIFYICONDATAW, NIM_ADD, NIM_DELETE, NIF_ICON, NIF_MESSAGE, NIF_TIP},
         UI::WindowsAndMessaging::{
-            AppendMenuW, BringWindowToTop, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
+            AppendMenuW, BringWindowToTop, CreateIconFromResourceEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
             GetWindowThreadProcessId, IsIconic, IsWindow, LoadIconW, PostMessageW, RegisterClassW, SetForegroundWindow,
             SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx,
-            IDI_APPLICATION, GWL_EXSTYLE, HICON, HWND_TOPMOST, ICONINFO, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+            IDI_APPLICATION, GWL_EXSTYLE, HICON, HWND_TOPMOST, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
             SWP_NOMOVE, SWP_NOSIZE,
             SWP_NOZORDER, SW_RESTORE, SW_SHOWNA, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
             WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
@@ -57,6 +57,7 @@ const WHEEL_RGBA: &[u8] = include_bytes!("../assets/wheel.rgba"); // grey bg key
 const _: () = assert!(WHEEL_RGBA.len() == WHEEL_PX * WHEEL_PX * 4);
 const LOGO_PX: usize = 128;
 const LOGO_RGBA: &[u8] = include_bytes!("../assets/logo.rgba"); // white glyph on transparent, shape = alpha
+const LOGO_ICO: &[u8] = include_bytes!("../assets/logo.ico"); // PNG-compressed icon (dark rounded square + glyph) for tray
 const _: () = assert!(LOGO_RGBA.len() == LOGO_PX * LOGO_PX * 4);
 const WHEEL_MAX: usize = 1024; // custom wheel.bmp reject above this (fallback = embedded)
 
@@ -712,49 +713,14 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
 
 /// Tray icon from embedded logo pixels (box-downsampled 128->32, white glyph).
 /// Falls back to the generic app icon on any GDI failure. Handle leaked for process lifetime.
+/// Tray icon from the embedded PNG-compressed ICO (Windows decodes/scales it).
+/// Falls back to the generic app icon on failure. Handle leaked for process lifetime.
 fn logo_icon() -> HICON {
-    unsafe {
-        let mut px = vec![0u8; 32 * 32 * 4];
-        for y in 0..32 {
-            for x in 0..32 {
-                let mut a = 0u32;
-                for dy in 0..4 {
-                    for dx in 0..4 {
-                        a += LOGO_RGBA[((y * 4 + dy) * LOGO_PX + x * 4 + dx) * 4 + 3] as u32;
-                    }
-                }
-                let i = (y * 32 + x) * 4;
-                px[i] = 255;
-                px[i + 1] = 255;
-                px[i + 2] = 255;
-                px[i + 3] = (a / 16) as u8;
-            }
-        }
-        let mut bmi: BITMAPINFO = std::mem::zeroed();
-        bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-        bmi.bmiHeader.biWidth = 32;
-        bmi.bmiHeader.biHeight = -32;
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 32;
-        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
-        let dib = CreateDIBSection(std::ptr::null_mut(), &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
-        if dib.is_null() || bits.is_null() {
-            return LoadIconW(std::ptr::null_mut(), IDI_APPLICATION);
-        }
-        std::ptr::copy_nonoverlapping(px.as_ptr(), bits as *mut u8, px.len());
-        let mask = CreateBitmap(32, 32, 1, 1, std::ptr::null());
-        let mut info: ICONINFO = std::mem::zeroed();
-        info.fIcon = 1;
-        info.hbmMask = mask;
-        info.hbmColor = dib;
-        let icon = CreateIconIndirect(&info);
-        DeleteObject(dib);
-        DeleteObject(mask);
-        if icon.is_null() {
-            LoadIconW(std::ptr::null_mut(), IDI_APPLICATION)
-        } else {
-            icon
-        }
+    let icon = unsafe { CreateIconFromResourceEx(LOGO_ICO.as_ptr(), LOGO_ICO.len() as u32, 1, 0x0003_0000, 32, 32, 0) };
+    if icon.is_null() {
+        unsafe { LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) }
+    } else {
+        icon
     }
 }
 
@@ -1386,6 +1352,7 @@ fn main() -> eframe::Result<()> {
         .with_always_on_top()
         .with_mouse_passthrough(cfg.locked)
         .with_resizable(false)
+        .with_icon(egui::IconData { rgba: LOGO_RGBA.to_vec(), width: LOGO_PX as u32, height: LOGO_PX as u32 })
         .with_title("LMU-OSD");
     if let Some(pos) = cfg.pos {
         vb = vb.with_position([pos.x, pos.y]);
@@ -1422,7 +1389,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cover_crop, parse_bmp_square, trace_x, Sample};
+    use super::{cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
     use eframe::egui::{pos2, Rect};
 
     #[test]
@@ -1510,5 +1477,10 @@ mod tests {
         let (size, out) = cover_crop(2, 10, &mk(2, 10));
         assert_eq!(size, [2, 1]);
         assert_eq!(out, vec![0, 0, 0, 255, 1, 0, 0, 255]); // top row only (y=0)
+    }
+
+    #[test]
+    fn embedded_logo_decodes_to_tray_icon() {
+        assert!(!logo_icon().is_null());
     }
 }

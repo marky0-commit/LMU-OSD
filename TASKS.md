@@ -557,6 +557,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Logo: generated monochrome circle+trace glyph — `assets/logo.rgba` (128² embedded, +64 KB exe) for runtime tray HICON (GDI DIBSection box-downsampled 32px, generic-icon fallback on failure) and `assets/logo.png` (dark rounded square) displayed at README top. No exe .ico (owner scope pick).
 - Verified: clippy clean, tests 4/4 (`cargo test --bin lmu-osd`), release PASS 4.13 MiB; settings screenshot shows new title + migrated Large; tray Quit worked with new icon path. Tray glyph itself sits in overflow locally — owner visual check pending.
 
+### 97. Logo embedding clarified + tray/window icons fixed (2026-12-14)
+- Owner asked whether embedded logo was added. Audit: README logo ✓; tray icon used manual DIB downsample, and the captured "tray rect" turned out to be the overflow `^` button (chevron), so the glyph itself was never visually confirmed.
+- Replaced manual DIB path with standard decoding: embedded PNG-compressed `assets/logo.ico` via `CreateIconFromResourceEx` (Windows scales/decodes), generic-icon fallback retained. Added egui window `IconData` from `logo.rgba` so the running app's taskbar/alt-tab icon is the glyph too. EXE *file* icon (Explorer) still generic — needs a resource-compile step, out of §96 scope; offer as follow-up polish.
+- Verified: clippy clean, tests 5/5 (new `embedded_logo_decodes_to_tray_icon`), release PASS 4.16 MB. Tray overflow flyout won't open synthetically — owner visual check of tray + taskbar icons pending (hover/click ^ yourself).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
