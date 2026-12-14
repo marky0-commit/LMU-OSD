@@ -348,6 +348,15 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Quit hardened: tray + settings Quit now save config, delete the tray icon and `process::exit(0)` immediately (previously `ViewportCommand::Close` only closed on the next frame).
 - Verified end-to-end: automated tray menu open → Quit selected → process exited, config restored. Smoke: overlay renders as before; no extra visible window. Build: clippy clean, release PASS.
 
+### 57. Settings opens with overlay; tray Settings focuses it (2026-12-14)
+- Settings window now opens on launch (`show_settings: true`) so size/lock/opacity are visible without hunting the tray icon.
+- Tray **Settings** reopened the window but left it behind other apps (had to click the taskbar/pill first). Cause: Win32 foreground lock denies plain `SetForegroundWindow` when another app owns the foreground.
+- Fix: one `force_foreground()` helper (attach input thread → `BringWindowToTop` + `SetForegroundWindow` → detach). Used for the tray menu owner and for the settings window, retried for ~15 frames until it actually holds the foreground.
+- Tray menu owner is now a visible off-screen `WS_POPUP | WS_EX_TOOLWINDOW` (`ShowWindow(SW_SHOWNA)`): a hidden/message-only owner cannot take foreground, which is what swallowed menu clicks.
+- Settings window is always-on-top, like the pill, so it is visible over borderless LMU.
+- Verified: launch → settings visible + foreground; close → gone; tray Settings → visible + foreground (own test passed); tray menu reports the overlay tray window as foreground owner (click-swallow fixed); Quit path unchanged and still exits. Overlay rendering unchanged (smoke screenshot). clippy clean, tests 2/2, release 4.23 MB.
+- Cleanup: dropped `HWND_MESSAGE` and the dead `TRAY_OWNER` static path, single `force_foreground` helper shared by tray + settings, TODO-free diff, README usage line updated.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

@@ -39,9 +39,9 @@ stays portable — copy it anywhere and settings travel with it.
 
 ## Usage
 
-1. Launch `lmu-telemetry-overlay.exe`. Right-click its tray icon →
-   **Settings** to pick size/lock/opacity (icon may sit under the `^`
-   overflow in the taskbar tray area).
+1. Launch `lmu-telemetry-overlay.exe` — the settings window opens with the
+   overlay. It reopens from the tray icon → **Settings** at any time (icon may
+   sit under the `^` overflow in the taskbar tray area).
 2. Start Le Mans Ultimate (borderless/windowed recommended so the overlay
    can composite on top), enter a session and drive — the pill shows live
    trace, pedals, gear and speed.

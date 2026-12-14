@@ -25,16 +25,17 @@ use windows_sys::{
                 MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, MEMORY_MAPPED_VIEW_ADDRESS,
                 FILE_MAP_READ, FILE_MAP_WRITE,
             },
-            Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE},
+            Threading::{AttachThreadInput, GetCurrentThreadId, OpenEventW, SetEvent, EVENT_MODIFY_STATE},
         },
         UI::Shell::{Shell_NotifyIconW, NOTIFYICONDATAW, NIM_ADD, NIM_DELETE, NIF_ICON, NIF_MESSAGE, NIF_TIP},
         UI::WindowsAndMessaging::{
-            AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-            GetCursorPos, GetWindowLongPtrW, IsWindow, LoadIconW, PostMessageW, RegisterClassW,
-            SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
-            TrackPopupMenuEx, IDI_APPLICATION, GWL_EXSTYLE, LWA_ALPHA, MF_STRING, TPM_BOTTOMALIGN,
-            TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER,
-            WS_EX_LAYERED, WNDCLASSW,
+            AppendMenuW, BringWindowToTop, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
+            DestroyWindow, EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
+            GetWindowThreadProcessId, IsWindow, LoadIconW, PostMessageW, RegisterClassW, SetForegroundWindow,
+            SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx,
+            IDI_APPLICATION, GWL_EXSTYLE, LWA_ALPHA, MF_STRING, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD,
+            TPM_RIGHTBUTTON, WM_CONTEXTMENU, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED,
+            WNDCLASSW,
         },
     },
 };
@@ -369,6 +370,7 @@ struct App {
     tray_rx: std::sync::mpsc::Receiver<TrayEvent>,
     tray_hwnd: HWND,
     show_settings: bool,
+    focus_settings: u8, // frames left to retry foreground on the settings window (0 = settled)
     forced_hidden: bool,
     cfg_mtime: Option<std::time::SystemTime>,
     cfg_check: std::time::Instant,
@@ -389,7 +391,8 @@ impl App {
             applied_settings: settings,
             tray_rx,
             tray_hwnd,
-            show_settings: false,
+            show_settings: true, // settings window opens with the overlay
+            focus_settings: 15,
             forced_hidden: false,
             last_outer: None,
             saved_pos: None,
@@ -448,6 +451,44 @@ enum TrayEvent {
 
 static TRAY_TX: std::sync::OnceLock<std::sync::mpsc::Sender<TrayEvent>> = std::sync::OnceLock::new();
 
+/// Bring a window to the foreground even when another app owns the foreground: Win32's foreground
+/// lock silently ignores plain `SetForegroundWindow`, which is why tray/settings windows opened
+/// inactive and needed a taskbar click.
+unsafe fn force_foreground(hwnd: HWND) {
+    let fg = GetForegroundWindow();
+    let fg_thread = if fg.is_null() { 0 } else { GetWindowThreadProcessId(fg, std::ptr::null_mut()) };
+    let me = GetCurrentThreadId();
+    let attached = fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, 1) != 0;
+    BringWindowToTop(hwnd);
+    SetForegroundWindow(hwnd);
+    if attached {
+        AttachThreadInput(me, fg_thread, 0);
+    }
+}
+
+static SETTINGS_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Settings viewport HWND (egui owns it, so look it up by its unique title).
+fn settings_hwnd() -> HWND {
+    unsafe extern "system" fn find(hwnd: HWND, _: LPARAM) -> i32 {
+        let mut buf = [0u16; 64];
+        let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        if n > 0 {
+            let title = String::from_utf16_lossy(&buf[..n as usize]);
+            if title == "LMU Overlay Settings" {
+                SETTINGS_HWND.store(hwnd as isize, Ordering::Relaxed);
+                return 0; // stop enumerating
+            }
+        }
+        1
+    }
+    SETTINGS_HWND.store(0, Ordering::Relaxed);
+    unsafe { EnumWindows(Some(find), 0) };
+    SETTINGS_HWND.load(Ordering::Relaxed) as HWND
+}
+
+/// Tray popup owner. Must be a *visible* window for SetForegroundWindow to succeed;
+/// a hidden/message-only owner lets Windows swallow menu clicks. Created off-screen as a tool window.
 unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_USER + 100 {
         let send = |e: TrayEvent| {
@@ -466,7 +507,7 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
                     AppendMenuW(menu, MF_STRING, 1003, wide("Quit").as_ptr());
                     let mut pt: POINT = std::mem::zeroed();
                     GetCursorPos(&mut pt);
-                    SetForegroundWindow(hwnd);
+                    force_foreground(hwnd);
                     let cmd = TrackPopupMenuEx(
                         menu,
                         TPM_BOTTOMALIGN | TPM_RETURNCMD | TPM_RIGHTBUTTON,
@@ -509,15 +550,15 @@ fn create_tray_window() -> HWND {
         };
         RegisterClassW(&wc);
         let hwnd = CreateWindowExW(
-            0,
+            0x0000_0080, // WS_EX_TOOLWINDOW: no taskbar/alt-tab entry
             class_name.as_ptr(),
             class_name.as_ptr(),
-            0,
-            0,
-            0,
-            0,
-            0,
-            std::ptr::null_mut(), // hidden top-level (message-only windows can't take foreground for the popup menu)
+            0x8000_0000, // WS_POPUP
+            -32000,
+            -32000,
+            1,
+            1,
+            std::ptr::null_mut(),
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             std::ptr::null(),
@@ -525,6 +566,9 @@ fn create_tray_window() -> HWND {
         if hwnd.is_null() {
             return hwnd;
         }
+        // shown off-screen: SetForegroundWindow only works on visible windows, and the tray
+        // popup menu swallows clicks when its owner cannot take foreground
+        ShowWindow(hwnd, SW_SHOWNA);
         let mut tip = [0u16; 128];
         for (i, c) in "LMU Telemetry Overlay".encode_utf16().enumerate() {
             tip[i] = c;
@@ -594,8 +638,10 @@ impl eframe::App for App {
             match ev {
                 TrayEvent::OpenSettings => {
                     self.show_settings = true;
+                    self.focus_settings = 15;
                     self.forced_hidden = false;
                     self.visible_until = std::time::Instant::now() + Duration::from_secs(10);
+                    ctx.request_repaint(); // apply Focus immediately instead of waiting for the heartbeat
                 }
                 TrayEvent::ToggleShow => {
                     if self.forced_hidden || self.is_hidden {
@@ -895,6 +941,7 @@ impl eframe::App for App {
                 egui::ViewportBuilder::default()
                     .with_inner_size([340.0, 250.0])
                     .with_resizable(false)
+                    .with_always_on_top() // above borderless LMU, like the overlay pill
                     .with_title("LMU Overlay Settings"),
                 move |sctx, _class| {
                     egui::CentralPanel::default().show(sctx, |ui| {
@@ -921,6 +968,25 @@ impl eframe::App for App {
                     });
                 },
             );
+            if self.focus_settings > 0 {
+                let h = settings_hwnd();
+                let done = !h.is_null() && unsafe { GetForegroundWindow() == h };
+                if done {
+                    self.focus_settings = 0;
+                } else {
+                    self.focus_settings -= 1;
+                    ctx.send_viewport_cmd_to(
+                        egui::ViewportId::from_hash_of("settings"),
+                        ViewportCommand::Focus,
+                    );
+                    // egui's Focus does not win against the foreground lock (or a fullscreen game),
+                    // so also force it at the Win32 level until it sticks
+                    if !h.is_null() {
+                        unsafe { force_foreground(h) };
+                    }
+                    ctx.request_repaint(); // retry on the next frame
+                }
+            }
             // deferred pass runs after this read, so diff against last frame's applied state, not same-frame snapshot
             let cur = *self.settings.lock().unwrap();
             let changed = cur.locked != self.applied_settings.locked
