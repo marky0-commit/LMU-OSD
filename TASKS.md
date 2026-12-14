@@ -562,6 +562,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Replaced manual DIB path with standard decoding: embedded PNG-compressed `assets/logo.ico` via `CreateIconFromResourceEx` (Windows scales/decodes), generic-icon fallback retained. Added egui window `IconData` from `logo.rgba` so the running app's taskbar/alt-tab icon is the glyph too. EXE *file* icon (Explorer) still generic — needs a resource-compile step, out of §96 scope; offer as follow-up polish.
 - Verified: clippy clean, tests 5/5 (new `embedded_logo_decodes_to_tray_icon`), release PASS 4.16 MB. Tray overflow flyout won't open synthetically — owner visual check of tray + taskbar icons pending (hover/click ^ yourself).
 
+### 98. Exe file icon embedded (2026-12-14)
+- Owner asked for the EXE icon too. Regenerated `assets/logo.ico` as multi-size (16/20/24/32/48/64/128/256 PNG entries from dark logo.png); added `winresource` build-dependency + `build.rs` (`rc.exe` from Windows SDK) embedding it as the PE icon resource. Runtime-only dep unchanged; build now needs rc.exe (standard SDK path auto-found).
+- Verified: clippy clean, tests 5/5, release PASS 4.19 MB. `ExtractIconEx` on the built exe returns the glyph (32×32 saved + viewed). Launch smoke screenshot: settings title bar shows the logo (window icon also set in §97), layout/DPI normal.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
