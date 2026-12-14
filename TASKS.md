@@ -441,6 +441,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Verified: clippy clean, tests 3/3, release 4.06 MB. Screenshots: grouped layout readable, Quit button fits after spacing tighten. Interaction: real click on Large → selected, pill resized, `scale=2` saved. Tray plumbing: left-click toggle hide→show verified; tray *menu* synthetic clicks remain harness-flaky (known §57 limit — menu selection needs real input; tray/menu code untouched by this diff). Owner real tray click = final check.
 - Note: owner's beside-exe `wheel.bmp` (classic spoked 128²) currently overrides embedded default — by design; deleting it restores the embedded modern wheel.
 
+### 73. Settings organization pass added as work item 5 (2026-12-14, no code)
+- Owner requested a final organize-settings step after features land in Settings. Added as item 5 (after guide/controls item 4, before optional PNG/JPEG renumbered to 6): logical order incl. bg dim, consistent spacing/labels, no duplicates, fits without clipping, most-used first; polish over item-2 design, not a redo; same perf guardrails.
+- Starts only after items 3+4 are built and owner-tested (one-at-a-time rule).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

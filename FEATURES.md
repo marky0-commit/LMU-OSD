@@ -184,7 +184,7 @@ Cost: shares the BMP loader from feature 1, ~10 extra lines. No measurable perf 
 Do in this order. Finish, polish, verify, and owner-test each item completely
 before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 
-- [ ] **1. Wheel skin** — custom `wheel.bmp` (32-bit alpha, center-crop square,
+- [x] **1. Wheel skin** — custom `wheel.bmp` (32-bit alpha, center-crop square,
       live reload). Smallest slice; shares the BMP loader with item 3.
       *(Built 2026-12-14; owner live test pending — do not start the next item yet.)*
 - [ ] **2. Settings redesign** — professional, bigger, easy-to-read settings
@@ -198,7 +198,14 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview. (Reload button and on/off toggles rejected:
       live reload + file-presence already do those jobs — see below.)
-- [ ] **5. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+- [ ] **5. Settings organization pass** — after items 3+4 land in Settings,
+      reorganize the window as a whole: logical order (Display incl. bg dim →
+      Behavior → Images/guide → App), consistent spacing/labels, no duplicate
+      controls, everything fits without clipping (window height adjusted only
+      if owner approves then), most-used controls visible first. Polish on top
+      of item 2's design — not a redo. Same perf guardrails (open-only draw,
+      no new deps).
+- [ ] **6. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 
