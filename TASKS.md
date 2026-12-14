@@ -511,6 +511,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Fix: `sctx.request_repaint_after(500ms)` at top of settings callback. Re-measured: open 0.156 s/10 s, closed 0.016 s/10 s (~0.16% of one core). No other cadence changes (root still governs 33 ms driving cap).
 - Regression: minimized+hidden tray-Settings scenario still instant/front. Owner Task Manager in-LMU CPU/GPU recheck pending (driving DWM ~2% GPU is the known floor from §54).
 
+### 87. Item 5 checked by owner (2026-12-14, no code)
+- Owner confirmed tray/taskbar behavior works perfectly (incl. §86 perf fix in same build cycle): item 5 marked [x] in FEATURES.
+- Next in list: item 6 settings guide + image controls (outline toggle, guide text, optional open-folder/preview), on owner build go.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

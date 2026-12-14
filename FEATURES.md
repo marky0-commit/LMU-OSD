@@ -207,7 +207,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       remains a documented limit.
       *(Root cause: Win+D minimizes pill — TASKS §81. Un-minimize fix built §82.
       Owner checked 2026-12-14: works perfectly.)*
-- [ ] **5. Tray Settings when pill minimized (focused bugfix, owner-directed)** —
+- [x] **5. Tray Settings when pill minimized (focused bugfix, owner-directed)** —
       tray→Settings didn't appear until hovering the app: while minimized no
       redraws are delivered, so `update()` stalls and the deferred settings
       window is never created.
@@ -221,7 +221,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       Already built (§83): un-minimize in `tray_proc`, focus retries burn only
       once window exists. Perf: transitions/user-clicks only, zero steady cost.
       *(Taskbar toggle + paint-kick + pre-created Settings window built
-      2026-12-14, TASKS §85; owner LMU retest pending.)*
+      2026-12-14, TASKS §85. Owner checked: works perfectly.)*
 - [ ] **6. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview, HUD text outline toggle (Display section,
