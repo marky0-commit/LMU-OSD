@@ -463,6 +463,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Fix in `update`: LWA opacity block moved after the hide decision; effective opacity = 0 while `desired_hidden`, restored to the user's opacity the same frame the pill shows again. Whole-window alpha 0 hides any retained frame regardless of RGB/alpha handling. Visible-state behavior unchanged.
 - Verified: clippy clean, tests 4/4, release PASS; sequence visible(bg) → auto-hidden (clean) → tray toggle show (pill back at full opacity) → forced hide (clean). Owner LMU confirmation pending — if bar persists there, next step is a live-window capture over LMU to inspect the actual frame.
 
+### 78. Instant topmost on show/session-start (2026-12-14)
+- Owner: had to alt-tab to overlay every time LMU hit track. Fix: on hidden→visible transition OR connected rising edge (and visible), one `SetWindowPos(HWND_TOPMOST, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)` — raises pill above LMU instantly without activating it (focus/keyboard stay in LMU). Transition-only call, zero steady-state cost (perf asked/confirmed before build).
+- Verified: clippy clean, tests 4/4, release PASS; local autohide hide → tray show sequence returns pill correctly (owner anime bg visible in shot). LMU z-order confirmation pending owner test (borderless mode; exclusive fullscreen remains a known limit).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

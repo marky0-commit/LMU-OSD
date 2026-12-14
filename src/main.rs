@@ -34,7 +34,8 @@ use windows_sys::{
             DestroyWindow, EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
             GetWindowThreadProcessId, IsWindow, LoadIconW, PostMessageW, RegisterClassW, SetForegroundWindow,
             SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx,
-            IDI_APPLICATION, GWL_EXSTYLE, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE,
+            IDI_APPLICATION, GWL_EXSTYLE, HWND_TOPMOST, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+            SWP_NOMOVE, SWP_NOSIZE,
             SWP_NOZORDER, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
             WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
         },
@@ -911,6 +912,11 @@ impl eframe::App for App {
             if eff_pct != self.applied_pct {
                 self.applied_pct = eff_pct;
                 unsafe { SetLayeredWindowAttributes(self.hwnd, 0, (eff_pct as f32 / 100.0 * 255.0) as u8, LWA_ALPHA); }
+            }
+            // On (re)show / session start, raise above the game instantly WITHOUT activating:
+            // focus/keyboard stay in LMU (no alt-tab needed). One call per transition, not per frame.
+            if !desired_hidden && (self.is_hidden || (connected && !prev_connected)) {
+                unsafe { SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
             }
         }
         self.is_hidden = desired_hidden;
