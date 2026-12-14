@@ -229,7 +229,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       button and image on/off toggles rejected: live reload + file-presence
       already do those jobs — see below.)
       *(Built 2026-12-14, TASKS §91. Owner checked: works perfectly.)*
-- [ ] **7. Settings organization pass** — after items 3+6 land in Settings,
+- [x] **7. Settings organization pass** — after items 3+6 land in Settings,
       reorganize the window as a whole: logical order (Display incl. bg dim →
       Behavior → Images/guide → App), consistent spacing/labels, no duplicate
       controls, everything fits without clipping (window height adjusted only
@@ -237,8 +237,8 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
       *(Built 2026-12-14, TASKS §93: ScrollArea removed, spacing restored to
-      §72 values, window 420×440 so all sections fit without scrolling;
-      owner approval of height at test.)*
+      §72 values, window 420×440 so all sections fit without scrolling.
+      Owner checked: works perfectly — height approved.)*
 - [ ] **8. Rename to LMU Input Overlay + minimal logo (owner-directed, before cleanup)** —
       Rename everywhere: Cargo package/bin `lmu-input-overlay` (+ lib crate import),
       window title `LMU Input Overlay`, settings title `LMU Input Overlay Settings`

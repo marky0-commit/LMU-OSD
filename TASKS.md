@@ -543,6 +543,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Height 360→440 (within item-7 spec allowance for owner approval at test): screenshot shows every section + Quit with bottom margin, no clipping, no scrollbar. 320 was owner-locked pre-guide (§71); 440 is the fit cost of guide+toggle — owner can veto back to scroll/compact at test.
 - Verified: clippy clean, tests 4/4, release PASS; settings screenshot fit; CPU open-settings delta 0.078 s/6 s incl. startup. Logic untouched (same diff/save/focus paths proven §72/§85).
 
+### 94. Item 7 checked by owner (2026-12-14, no code)
+- Owner confirmed settings organization (420×440 no-scroll fit) works perfectly: item 7 marked [x] in FEATURES, height approved.
+- Next: item 8 rename to LMU Input Overlay + minimal logo, on owner build go.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
