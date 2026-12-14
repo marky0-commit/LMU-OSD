@@ -210,10 +210,16 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 - [ ] **5. Tray Settings when pill minimized (focused bugfix, owner-directed)** —
       tray→Settings didn't appear until hovering the app: while minimized no
       redraws are delivered, so `update()` stalls and the deferred settings
-      window is never created. Fix in `tray_proc` (always runs): un-minimize
-      pill (`SW_RESTORE` via stored pill HWND) on Settings/Show-Hide commands
-      before sending the event; focus retries only burn once window exists.
-      *(Built 2026-12-14, TASKS §83; owner retest pending.)*
+      window is never created.
+      Remaining build (owner scope added 2026-12-14):
+      (a) taskbar toggle — `WS_EX_TOOLWINDOW` on hide transitions (auto-hide
+      AND tray-hide): no taskbar/alt-tab while hidden, tray-only; restored
+      automatically on show/track, no clicks;
+      (b) tray paint-kick — in `tray_proc` on Settings/Show-Hide, after
+      un-minimize, `UpdateWindow` + topmost `NOACTIVATE` raise so a frame
+      runs even while LMU occludes the pill (hover-equivalent without hover).
+      Already built (§83): un-minimize in `tray_proc`, focus retries burn only
+      once window exists. Perf: transitions/user-clicks only, zero steady cost.
 - [ ] **6. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview, HUD text outline toggle (Display section,

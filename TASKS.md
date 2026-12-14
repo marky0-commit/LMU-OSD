@@ -492,6 +492,13 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Fix: `unminimize_pill()` in `tray_proc` (window proc always runs) on Settings/Show-Hide menu commands and tray left-click, using stored `PILL_HWND`, before sending the event. Focus retries now only burn once the settings window exists.
 - Verified: clippy clean, tests 4/4, release PASS; same repro scenario now opens Settings visible+foreground immediately, pill un-minimized. Owner retest pending. Guide/controls renumbered to item 6.
 
+### 84. Next-build plan listed: taskbar toggle + tray paint-kick (2026-12-14, no code)
+- Owner asked to list all next-build (item 5 remainder) work + perf impact before building:
+  1. Taskbar toggle: `WS_EX_TOOLWINDOW` set on hide transitions (auto-hide + forced hide), cleared on show — tray-only while hidden, auto-restored on track. One style write per transition via existing exstyle block; verify bit persistence vs winit stripping locally.
+  2. Tray paint-kick: in `tray_proc` Settings/Show-Hide, after §83 un-minimize, `UpdateWindow(pill)` + `HWND_TOPMOST|SWP_NOACTIVATE` raise — forces a paint/frame while LMU occludes pill (hover-equivalent). User-click only.
+  3. Verify: clippy/tests/release; local exstyle bit on/off across hide/show; minimized tray-Settings scenario (§83) still passes; owner LMU check (menu no taskbar btn → track btn+pill back, tray Settings immediate).
+- Perf: zero steady-state cost — no new timers/frames/textures; calls occur only on hide/show transitions and tray clicks. Driving/idle budgets unchanged. Scope recorded in FEATURES item 5.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
