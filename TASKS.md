@@ -312,6 +312,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Owner: §48 inset left unused space at top/bottom/left/right. Plot area now = full trace rect again: 100% at top border, 0% at bottom border, latest at right border, window-oldest at left border. Gridlines already edge-to-edge.
 - Build: release PASS; smoke screenshot (pause menu) shows full-width gridlines; config restored.
 
+### 50. Half-stroke plot inset — extremes inside borders (2026-12-13)
+- Deferred from §49 session: at 100%/0% the 2.5px stroke centered on canvas borders and spilled outside (only visible when driving to extremes).
+- Fix: plot = canvas shrunk 1.5px (≈half stroke) on all sides. Extremes sit just inside borders; horizontal coverage essentially full (no perceptible unused space vs 3px inset §48).
+- Build: release PASS; smoke screenshot clean; config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
