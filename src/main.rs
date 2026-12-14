@@ -1031,14 +1031,23 @@ impl eframe::App for App {
             ctx.show_viewport_deferred(
                 egui::ViewportId::from_hash_of("settings"),
                 egui::ViewportBuilder::default()
-                    .with_inner_size([340.0, 250.0])
+                    .with_inner_size([420.0, 320.0])
                     .with_resizable(false)
                     .with_always_on_top() // above borderless LMU, like the overlay pill
                     .with_title("LMU Overlay Settings"),
                 move |sctx, _class| {
                     egui::CentralPanel::default().show(sctx, |ui| {
+                        // settings-only typography/spacing: clone-on-write on this Ui, pill unaffected
+                        ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(15.5));
+                        ui.style_mut().text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(15.5));
+                        ui.style_mut().text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 3.0);
+                        ui.spacing_mut().button_padding = egui::vec2(10.0, 4.0);
+                        ui.spacing_mut().slider_width = 280.0;
                         let mut st = st_arc.lock().unwrap();
                         ui.heading("LMU Overlay Settings");
+                        ui.separator();
+                        ui.label(egui::RichText::new("Display").strong().size(16.5));
                         ui.label("Size");
                         ui.horizontal(|ui| {
                             for (i, label) in ["Small", "Normal", "Large"].iter().enumerate() {
@@ -1047,10 +1056,14 @@ impl eframe::App for App {
                                 }
                             }
                         });
-                        ui.checkbox(&mut st.locked, "Locked (click-through)");
-                        ui.checkbox(&mut st.autohide, "Auto-hide when off-track");
                         ui.label("Opacity");
                         ui.add(egui::Slider::new(&mut st.opacity_pct, 30..=100).suffix("%"));
+                        ui.separator();
+                        ui.label(egui::RichText::new("Behavior").strong().size(16.5));
+                        ui.checkbox(&mut st.locked, "Locked (click-through)");
+                        ui.checkbox(&mut st.autohide, "Auto-hide when off-track");
+                        ui.separator();
+                        ui.label(egui::RichText::new("App").strong().size(16.5));
                         if ui.button("Quit overlay").clicked() {
                             st.quit_requested = true;
                         }

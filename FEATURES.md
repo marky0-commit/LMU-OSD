@@ -190,6 +190,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 - [ ] **2. Settings redesign** — professional, bigger, easy-to-read settings
       window (spec below). Owner asked for this first: placed before background
       so the dim slider and guide land in the finished layout.
+      *(Built 2026-12-14; owner test pending — do not start item 3 yet.)*
 - [ ] **3. Background image** — custom `bg.bmp`, BMP only first, whole-pill
       scope (semi-dark canvas/tracks over image), upper-third focal
       cover-crop + dim slider in Settings (default 60%), live reload.

@@ -436,6 +436,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Deferred by design (not blockers): item-4 extras (open-folder/preview) decided at item-4 stage; PNG/JPEG budget re-check at item-5 stage; exact scrim alpha tuned during item-3 polish with owner screenshots.
 - Gate unchanged: item 1 owner live test first, then item 2 (settings redesign) build on owner go.
 
+### 72. Item 2 built: settings redesign (2026-12-14)
+- Window 340×250 → 420×320 fixed. Grouped sections Display (Size, Opacity) / Behavior (Locked, Auto-hide) / App (Quit) with separators. Settings-scoped typography via clone-on-write Ui style (Body/Button 15.5px, Heading 20px, section labels strong 16.5px) — pill unaffected (screenshot-verified). Bigger targets: item spacing 8×3, button padding 10×4, slider width 280. Behavior identical: live-apply diff logic, always-on-top, focus-retry, close=hide, Quit — all untouched below the panel.
+- Verified: clippy clean, tests 3/3, release 4.06 MB. Screenshots: grouped layout readable, Quit button fits after spacing tighten. Interaction: real click on Large → selected, pill resized, `scale=2` saved. Tray plumbing: left-click toggle hide→show verified; tray *menu* synthetic clicks remain harness-flaky (known §57 limit — menu selection needs real input; tray/menu code untouched by this diff). Owner real tray click = final check.
+- Note: owner's beside-exe `wheel.bmp` (classic spoked 128²) currently overrides embedded default — by design; deleting it restores the embedded modern wheel.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
