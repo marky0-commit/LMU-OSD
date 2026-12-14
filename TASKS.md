@@ -458,6 +458,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Perf: negligible by construction. Text draws only on repaint frames (hidden = draw nothing, idle heartbeat unchanged → idle stays ~0%). Driving is capped 30 fps regardless; ≤5 short texts ×9 passes (glyphs atlas-cached) is orders below the ~3,600-point trace tessellation already done per frame. No new textures/deps. Not measured in a live LMU session here — owner Task Manager driving % is the confirmation; margin argument makes regression implausible.
 - Owner asked to add outline toggle to list item 4: `FEATURES.md` updated (work list, Settings-integration bullet, config sketch `outline=1`). Toggle = Display checkbox, persisted, default on; off restores single-pass text. Lands with item 4, after item 3 owner sign-off.
 
+### 77. Fix: black bar left behind by auto-hide over LMU (2026-12-14)
+- Owner report: with bg image, auto-hide left a translucent black bar where the pill was (LMU surface). Local desktop repro hid cleanly — difference is the game surface: per-pixel alpha can be discarded/frame retained there, so a cleared-but-black framebuffer shows through as a bar. (Same mechanism the LWA opacity path already works around.)
+- Fix in `update`: LWA opacity block moved after the hide decision; effective opacity = 0 while `desired_hidden`, restored to the user's opacity the same frame the pill shows again. Whole-window alpha 0 hides any retained frame regardless of RGB/alpha handling. Visible-state behavior unchanged.
+- Verified: clippy clean, tests 4/4, release PASS; sequence visible(bg) → auto-hidden (clean) → tray toggle show (pill back at full opacity) → forced hide (clean). Owner LMU confirmation pending — if bar persists there, next step is a live-window capture over LMU to inspect the actual frame.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

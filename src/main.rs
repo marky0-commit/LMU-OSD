@@ -856,23 +856,6 @@ impl eframe::App for App {
                 self.bg_tex = load_bg_bmp(&bg_path()).map(|img| ctx.load_texture("bg", img, egui::TextureOptions::LINEAR));
             }
         }
-        // Window-level opacity (LWA_ALPHA): DWM blends whole window even over fullscreen flip surfaces,
-        // where per-pixel egui alpha gets discarded/premultiplied dark. Elements draw opaque underneath.
-        if !self.hwnd.is_null() {
-            // winit strips WS_EX_LAYERED every frame; re-assert before paint or LWA silently fails
-            unsafe {
-                let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
-                if ex & WS_EX_LAYERED as isize == 0 {
-                    SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED as isize);
-                    SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
-                    self.applied_pct = u32::MAX;
-                }
-            }
-            if st.opacity_pct != self.applied_pct {
-                self.applied_pct = st.opacity_pct;
-                unsafe { SetLayeredWindowAttributes(self.hwnd, 0, (st.opacity_pct as f32 / 100.0 * 255.0) as u8, LWA_ALPHA); }
-            }
-        }
         if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
             self.last_outer = Some(outer);
         }
@@ -911,6 +894,25 @@ impl eframe::App for App {
         } else {
             500
         }));
+        // Window-level opacity (LWA_ALPHA): DWM blends whole window even over fullscreen flip surfaces,
+        // where per-pixel egui alpha gets discarded/premultiplied dark. Elements draw opaque underneath.
+        // Alpha 0 while hidden: no stale/discarded-alpha frame can show as a black bar over the game.
+        if !self.hwnd.is_null() {
+            // winit strips WS_EX_LAYERED every frame; re-assert before paint or LWA silently fails
+            unsafe {
+                let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
+                if ex & WS_EX_LAYERED as isize == 0 {
+                    SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED as isize);
+                    SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
+                    self.applied_pct = u32::MAX;
+                }
+            }
+            let eff_pct = if desired_hidden { 0 } else { st.opacity_pct };
+            if eff_pct != self.applied_pct {
+                self.applied_pct = eff_pct;
+                unsafe { SetLayeredWindowAttributes(self.hwnd, 0, (eff_pct as f32 / 100.0 * 255.0) as u8, LWA_ALPHA); }
+            }
+        }
         self.is_hidden = desired_hidden;
         if desired_hidden {
             return;
