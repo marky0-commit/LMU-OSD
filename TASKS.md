@@ -383,6 +383,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - `FEATURES.md` now leads with a user guide section: exact filenames beside exe (`bg.bmp`/`wheel.bmp`), BMP planned (no renamed PNGs, static only), background best 4.3:1 (`1290×300`/`1720×400`/`2048×476`, max `2048×512`, center-crop warning — 16:9 keeps middle ~41%), wheel square 1:1 (`512×512` rec., max `1024×1024`, 32-bit transparent, wheel must be centered), dim/readability warning, Do/Don't checklist, fallback/removal behavior.
 - Marked "not built yet" so users don't expect it in current build.
 
+### 62. Image-feature decisions locked by owner Q&A (2026-12-14)
+- Owner answered 8 narrowing questions; `FEATURES.md` updated, no code:
+  scope = pill background only (canvas/bar tracks stay solid `TRACK_C`); format = BMP only first; background = center cover-crop, never stretch; dim slider 0–90% default 60%; wheel = center-crop to square; wheel transparency = 32-bit alpha; reload = live (~1 s).
+- Replaced the "Open decisions" section with "Decisions locked by owner"; fixed stale whole-pill wording in scope/canvas/suggested-order and hardened the wheel-format guide row.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

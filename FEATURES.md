@@ -27,7 +27,7 @@ RAM ~50 MB, no behavior regressions.
 | Rule | Requirement |
 |---|---|
 | Filename | Exactly `wheel.bmp`, in the **same folder as the exe** |
-| Format | BMP **32-bit with transparent background** strongly recommended. A 24-bit BMP has no transparency, so it shows as a solid square box rotating over the pill |
+| Format | BMP **32-bit with transparent background** (locked decision). A 24-bit BMP has no transparency, so it shows as a solid square box rotating over the pill |
 | Best size | **Square, 1:1** — `512×512` recommended, `256×256` minimum usable. Smaller = blurry when enlarged |
 | Max size | `1024×1024`. Larger files are rejected and the embedded wheel is used |
 | Centered | The wheel's center **must be the image's center** — cropping and rotation use the image middle. Off-center wheels get cut or rotate around the wrong point |
@@ -67,9 +67,8 @@ Current fills that would be covered by the image:
 
 ### Design questions (owner decides)
 
-1. **Scope:** whole pill behind everything, or only the trace canvas? Recommendation:
-   whole pill, with the trace canvas/background using the same image so there is one
-   look instead of two.
+1. **Scope (decided):** pill background only — trace canvas and bar tracks stay
+   solid over the image (see Decisions at the end).
 2. **Image format:** this is the only real cost.
 3. **Dim amount:** text and the green/red trace need contrast over photos.
 
@@ -110,10 +109,10 @@ owner accepts the exe size, or if the PNG-only slice of `image` stays under ~300
   the image — that is what DWM discards over some fullscreen flip surfaces.
 - **Live reload:** reuse the existing 1 s config-mtime poll; when `bg.bmp` / `wheel.bmp`
   changes, reload the texture. No restart needed.
-- **Trace canvas consistency:** today the graph canvas color equals the bar-track color
-  (earlier design decision). With a photo behind, that match is gone by definition;
-  optionally keep the solid `TRACK_C` bars for readability while only the canvas gets
-  the image.
+- **Trace canvas consistency (decided):** canvas and bar tracks keep solid
+  `TRACK_C`, drawn over the background image. Graph readability wins over a photo
+  showing through; the canvas = bar-track color match from the current design is
+  preserved.
 
 ### Config sketch (portable, same file)
 
@@ -184,15 +183,22 @@ Cost: shares the BMP loader from feature 1, ~10 extra lines. No measurable perf 
 ## Suggested order
 
 1. Feature 2 (wheel skin) — small, shares all the loader work, immediately visible.
-2. Feature 1, BMP only, whole-pill scope, cover-crop + dim slider.
+2. Feature 1, BMP only first, pill-bg-only scope (canvas/bar tracks stay solid),
+   center cover-crop + dim slider (default 60%).
 3. Optional PNG/JPEG support if exe size stays under budget.
 
-## Open decisions for the owner
+## Decisions locked by owner (2026-12-14)
 
-- Whole pill or trace canvas only?
-- Which file format(s)? (BMP recommended first)
-- Default dim % over backgrounds (proposed 60%).
-- Keep bar tracks solid for contrast, or run the image behind them too?
-- Background crop: center cover-crop (proposed — fills pill, no bands, edges cropped)
-  vs fit-whole-image (nothing cropped, empty bands)? Both never stretch; cover is the
-  recommendation.
+- **Scope:** pill background only. Trace canvas + bar tracks stay solid `TRACK_C`
+  over the image; graph readability preserved.
+- **Format:** BMP only first (static, 24/32-bit bg; 32-bit alpha wheel).
+  PNG/JPG later only if exe stays under the 5 MB budget.
+- **Background crop:** center cover-crop, never stretch. Overflow cropped,
+  no empty bands.
+- **Dim:** settings slider 0–90%, default **60%**.
+- **Wheel crop:** center-crop any image to 1:1 square, never stretch.
+- **Wheel transparency:** 32-bit alpha required for proper cutout.
+- **Reload:** live reload (~1 s watcher) when `bg.bmp`/`wheel.bmp` changes —
+  no restart, no button.
+- Fallbacks unchanged: missing/corrupt/oversized image → current default look,
+  never a crash.
