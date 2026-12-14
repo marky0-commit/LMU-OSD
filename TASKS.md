@@ -599,6 +599,9 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Owner completed `gh auth login`; release page created for tag v1.0.0 with `lmu-osd.exe` attached: https://github.com/marky0-commit/LMU-OSD/releases/tag/v1.0.0 (repo renamed on GitHub to LMU-OSD, still PRIVATE; local remote updated to match).
 - Pending owner action: drop in-game screenshot at `assets\screenshot.png` → embed in README + commit (follow-up on main; tag already pushed without it).
 
+### 106. Screenshot added to README (2026-12-14)
+- Owner dropped in-game capture at `assets\screenshot.png` (722×270): pill with anime bg, live trace, gear 1 / 15 km/h, custom wheel. Embedded as README Screenshot section (after status). Committed on main post-tag (release v1.0.0 tag unchanged; GitHub renders current README).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

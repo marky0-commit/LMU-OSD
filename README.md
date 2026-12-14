@@ -8,6 +8,10 @@ Ultra-lightweight, standalone Windows desktop telemetry overlay for
 
 Status: **v1.0.0 released 2026-12-14**.
 
+## Screenshot
+
+![LMU-OSD overlay in Le Mans Ultimate](assets/screenshot.png)
+
 ## Features
 
 - Compact horizontal HUD pill (frameless, transparent, always-on-top,
