@@ -528,6 +528,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - FEATURES: new item 8 rename+logo with full touchpoint inventory (Cargo package/bin + lib import rename, window/settings titles incl. title-search, tray tip/class, kill imagename, config rename with legacy-read migration, doc headers; TASKS history keeps old name). Cleanup renumbered 9, perf 10. PLAN queue + title updated; finish sequence now 6→7→8 rename→9 cleanup→perf→release.
 - No code changed this turn (owner: ask first). Rename build is next after items 6–7, per sequence.
 
+### 91. Item 6 built: settings guide + HUD outline toggle (2026-12-14)
+- `outline` config (default on, `outline=0/1`) wired lib→UiSettings→save/live-reload/settings-diff like other toggles. `txt()` takes outline flag: off = previous single-pass draws; on = §75 8-offset outline. All 5 pill texts pass `st.outline`.
+- Settings UI: Display gains "Text outline (over background)" checkbox beside Background dim; new Images section with 3-line guide (bg.bmp BMP ~4.3:1 top-center, wheel.bmp 32-bit square centered transparent, live ~1s / delete=default).
+- Fit: guide+toggle overflowed 320 (Quit clipped at 320 and 360) → window 420×360 + ScrollArea wrap (interim; item 7 organization owns final layout/height call). Screenshot: guide fully visible, App/Quit one short scroll away.
+- Verified: clippy clean, tests 4/4, release PASS 4.07 MB. Live: outline on/off via config reload screenshots (WAITING text gains/loses dark edge over bright test bg); settings interactions reuse proven diff→save path (opacity slider click-proven §85). Owner test pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

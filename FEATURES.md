@@ -228,6 +228,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       lean v1 (2026-12-14): open-folder button + previews deferred. (Reload
       button and image on/off toggles rejected: live reload + file-presence
       already do those jobs — see below.)
+      *(Built 2026-12-14, TASKS §91; owner test pending.)*
 - [ ] **7. Settings organization pass** — after items 3+6 land in Settings,
       reorganize the window as a whole: logical order (Display incl. bg dim →
       Behavior → Images/guide → App), consistent spacing/labels, no duplicate

@@ -558,6 +558,7 @@ impl App {
             autohide: st.autohide,
             opacity: st.opacity_pct,
             bg_dim: st.bg_dim_pct,
+            outline: st.outline,
         });
         self.cfg_mtime = std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok();
     }
@@ -578,6 +579,7 @@ struct UiSettings {
     autohide: bool,
     opacity_pct: u32,
     bg_dim_pct: u32,
+    outline: bool,
     close_requested: bool,
     quit_requested: bool,
 }
@@ -772,15 +774,17 @@ fn delete_tray_icon(hwnd: HWND) {
     }
 }
 
-fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32) {
-    // dark outline (8 offsets) so text stays readable over bright bg art; main color untouched on top
+fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32, outline: bool) {
     let font = FontId::proportional(size);
-    let off = (size * 0.04).clamp(1.0, 1.75);
-    let oc = Color32::from_black_alpha(185);
-    for dx in [-off, 0.0, off] {
-        for dy in [-off, 0.0, off] {
-            if dx != 0.0 || dy != 0.0 {
-                p.text(pos + Vec2::new(dx, dy), Align2::CENTER_CENTER, s, font.clone(), oc);
+    // dark outline (8 offsets) so text stays readable over bright bg art; main color untouched on top
+    if outline {
+        let off = (size * 0.04).clamp(1.0, 1.75);
+        let oc = Color32::from_black_alpha(185);
+        for dx in [-off, 0.0, off] {
+            for dy in [-off, 0.0, off] {
+                if dx != 0.0 || dy != 0.0 {
+                    p.text(pos + Vec2::new(dx, dy), Align2::CENTER_CENTER, s, font.clone(), oc);
+                }
             }
         }
     }
@@ -859,7 +863,8 @@ impl eframe::App for App {
                     || c.scale_idx != st2.scale_idx
                     || c.autohide != st2.autohide
                     || c.opacity != st2.opacity_pct
-                    || c.bg_dim != st2.bg_dim_pct;
+                    || c.bg_dim != st2.bg_dim_pct
+                    || c.outline != st2.outline;
                 if changed {
                     self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                     let lock_changed = c.locked != st2.locked;
@@ -868,6 +873,7 @@ impl eframe::App for App {
                     st2.autohide = c.autohide;
                     st2.opacity_pct = c.opacity;
                     st2.bg_dim_pct = c.bg_dim;
+                    st2.outline = c.outline;
                     st2.scale_idx = c.scale_idx;
                     drop(st2);
                     if lock_changed {
@@ -1097,7 +1103,7 @@ impl eframe::App for App {
                         }
                     }
                 } else if !connected {
-                    txt(p, trace.center(), "WAITING FOR LMU", rect.height() * 0.11, Color32::from_rgb(150, 150, 155));
+                    txt(p, trace.center(), "WAITING FOR LMU", rect.height() * 0.11, Color32::from_rgb(150, 150, 155), st.outline);
                 }
                 // vertical bars: brake, throttle — thick and close together (numbers only, no letters)
                 let bar_w = rect.height() * 0.18;
@@ -1113,7 +1119,7 @@ impl eframe::App for App {
                 let dim_c = Color32::from_rgb(120, 120, 125);
                 for (i, (v, color)) in bars.iter().enumerate() {
                     let x = bx0 + i as f32 * (bar_w + gap);
-                    txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c });
+                    txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c }, st.outline);
                     let track = Rect::from_min_size(Pos2::new(x, bar_top), Vec2::new(bar_w, bar_h));
                     p.rect_filled(track, Rounding::ZERO, track_c);
                     let fill_h = v * bar_h;
@@ -1147,11 +1153,11 @@ impl eframe::App for App {
                     }
                 };
                 let gear_x = bx0 + total + rect.width() * 0.050;
-                txt(p, Pos2::new(gear_x, cy), &gear_s, rect.height() * 0.40, gear_c);
+                txt(p, Pos2::new(gear_x, cy), &gear_s, rect.height() * 0.40, gear_c, st.outline);
                 let sx = gear_x + rect.width() * 0.068;
                 // speed/km-h block centered on the gear height (top speed, bottom km/h)
-                txt(p, Pos2::new(sx, cy - rect.height() * 0.06), &format!("{}", cur.speed_kph.round() as i32), rect.height() * 0.21, top_c);
-                txt(p, Pos2::new(sx, cy + rect.height() * 0.12), "km/h", rect.height() * 0.09, Color32::from_rgb(150, 150, 155));
+                txt(p, Pos2::new(sx, cy - rect.height() * 0.06), &format!("{}", cur.speed_kph.round() as i32), rect.height() * 0.21, top_c, st.outline);
+                txt(p, Pos2::new(sx, cy + rect.height() * 0.12), "km/h", rect.height() * 0.09, Color32::from_rgb(150, 150, 155), st.outline);
 
                 // steering wheel image, rotated by steering (2 triangles, cheap)
                 let wc = Pos2::new(rect.max.x - rect.height() / 2.0, cy);
@@ -1184,7 +1190,7 @@ impl eframe::App for App {
             ctx.show_viewport_deferred(
                 egui::ViewportId::from_hash_of("settings"),
                 egui::ViewportBuilder::default()
-                    .with_inner_size([420.0, 320.0])
+                    .with_inner_size([420.0, 360.0])
                     .with_resizable(false)
                     .with_always_on_top() // above borderless LMU, like the overlay pill
                     .with_visible(self.show_settings)
@@ -1198,10 +1204,11 @@ impl eframe::App for App {
                         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(15.5));
                         ui.style_mut().text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(15.5));
                         ui.style_mut().text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
-                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 2.0);
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 1.0);
                         ui.spacing_mut().button_padding = egui::vec2(10.0, 4.0);
                         ui.spacing_mut().slider_width = 280.0;
                         let mut st = st_arc.lock().unwrap();
+                        let _area = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                         ui.heading("LMU Overlay Settings");
                         ui.separator();
                         ui.label(egui::RichText::new("Display").strong().size(16.5));
@@ -1217,10 +1224,14 @@ impl eframe::App for App {
                         ui.add(egui::Slider::new(&mut st.opacity_pct, 30..=100).suffix("%"));
                         ui.label("Background dim");
                         ui.add(egui::Slider::new(&mut st.bg_dim_pct, 0..=90).suffix("%"));
+                        ui.checkbox(&mut st.outline, "Text outline (over background)");
                         ui.separator();
                         ui.label(egui::RichText::new("Behavior").strong().size(16.5));
                         ui.checkbox(&mut st.locked, "Locked (click-through)");
                         ui.checkbox(&mut st.autohide, "Auto-hide when off-track");
+                        ui.separator();
+                        ui.label(egui::RichText::new("Images").strong().size(16.5));
+                        ui.label(egui::RichText::new("Drop bg.bmp (BMP, ~4.3:1, top-center) and\nwheel.bmp (32-bit, square, centered, transparent)\nbeside the exe. Live in ~1s; delete = default.").size(12.5));
                         ui.separator();
                         ui.label(egui::RichText::new("App").strong().size(16.5));
                         if ui.button("Quit overlay").clicked() {
@@ -1229,6 +1240,7 @@ impl eframe::App for App {
                         if sctx.input(|i| i.viewport().close_requested()) {
                             st.close_requested = true;
                         }
+                        });
                     });
                 },
             );
@@ -1259,7 +1271,8 @@ impl eframe::App for App {
                 || cur.scale_idx != self.applied_settings.scale_idx
                 || cur.autohide != self.applied_settings.autohide
                 || cur.opacity_pct != self.applied_settings.opacity_pct
-                || cur.bg_dim_pct != self.applied_settings.bg_dim_pct;
+                || cur.bg_dim_pct != self.applied_settings.bg_dim_pct
+                || cur.outline != self.applied_settings.outline;
             if changed {
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                 if cur.locked != self.applied_settings.locked {
@@ -1350,6 +1363,7 @@ fn main() -> eframe::Result<()> {
                 autohide: cfg.autohide,
                 opacity_pct: cfg.opacity,
                 bg_dim_pct: cfg.bg_dim,
+                outline: cfg.outline,
                 close_requested: false,
                 quit_requested: false,
             }, trx, tray_hwnd)))
