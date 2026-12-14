@@ -454,6 +454,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner: bg works perfectly; text needs outline/readability. `txt()` now draws black α185 copies at 8 offsets (1.0–1.75px scaled by font size) under the main color — applies to WAITING text, bar numbers, gear, speed, km/h. Settings text untouched (solid window bg).
 - Verified: clippy clean, tests 4/4, release 4.07 MB. Screenshots: at bg_dim=0 over bright purple/cyan test art all texts gain dark edge and stay readable; solid default look unchanged (outline invisible on dark, small text not blotted). Test bg removed, config restored.
 
+### 76. Outline perf answer + toggle added to item 4 (2026-12-14, no code)
+- Perf: negligible by construction. Text draws only on repaint frames (hidden = draw nothing, idle heartbeat unchanged → idle stays ~0%). Driving is capped 30 fps regardless; ≤5 short texts ×9 passes (glyphs atlas-cached) is orders below the ~3,600-point trace tessellation already done per frame. No new textures/deps. Not measured in a live LMU session here — owner Task Manager driving % is the confirmation; margin argument makes regression implausible.
+- Owner asked to add outline toggle to list item 4: `FEATURES.md` updated (work list, Settings-integration bullet, config sketch `outline=1`). Toggle = Display checkbox, persisted, default on; off restores single-pass text. Lands with item 4, after item 3 owner sign-off.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

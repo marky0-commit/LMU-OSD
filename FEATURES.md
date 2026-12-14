@@ -119,6 +119,7 @@ owner accepts the exe size, or if the PNG-only slice of `image` stays under ~300
 ```text
 bg=bg.bmp
 bg_dim=0.60
+outline=1
 ```
 
 No `bg=` line → today's exact look (default path must stay byte-identical).
@@ -198,8 +199,10 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       *(Built 2026-12-14; owner test pending — do not start item 4 yet.)*
 - [ ] **4. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
-      optional wheel/bg preview. (Reload button and on/off toggles rejected:
-      live reload + file-presence already do those jobs — see below.)
+      optional wheel/bg preview, HUD text outline toggle (Display section,
+      persisted `outline=1/0`, default on). (Reload button and image on/off
+      toggles rejected: live reload + file-presence already do those jobs —
+      see below.)
 - [ ] **5. Settings organization pass** — after items 3+4 land in Settings,
       reorganize the window as a whole: logical order (Display incl. bg dim →
       Behavior → Images/guide → App), consistent spacing/labels, no duplicate
@@ -214,6 +217,10 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 Yes. Settings already hosts sliders/checkboxes, so:
 
 - **Dim slider (item 3):** yes — same pattern as opacity, persisted as `bg_dim`.
+- **Text outline toggle (item 4, owner added 2026-12-14):** yes — checkbox in
+  Display (beside Background dim), persisted `outline=1/0`, default on. Off =
+  previous single-pass `txt()` draws. Outline cost is negligible (see TASKS
+  §76); toggle is preference/weak-PC insurance, not a budget requirement.
 - **Guide text in Settings:** yes — plain labels, zero deps/cost: drop
   `bg.bmp`/`wheel.bmp` beside exe, formats, 4.3:1 / square, centered subject.
 - **Open-folder button:** yes — stdlib `explorer.exe <exe folder>`, small.
