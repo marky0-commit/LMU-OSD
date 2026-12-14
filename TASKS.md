@@ -411,6 +411,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - No code change needed: startup + reload fallback now resolves to the new embedded wheel; an external `wheel.bmp` beside the exe still overrides it live.
 - Verified: clippy clean, tests 3/3, release PASS; screenshot with NO `wheel.bmp` beside exe shows the new wheel as default. Config restored. Old asset backed up in temp only (git history retains it).
 
+### 67. Embedded wheel downscaled to 128×128 (2026-12-14)
+- Owner chose lowest sensible resolution (128). Regenerated `assets/wheel.rgba` directly from the 512² source at 128×128 RGBA (65,536 B, was 262,144 B); `WHEEL_PX` 256→128. Exe 4.24→4.05 MB.
+- Rationale: displayed wheel is ~88 px (Normal) / ~108 px (Large) at 100% DPI, so 128 covers both; 64 would be visibly blurry, 256 was unused overkill. Perf unchanged (single quad; −192 KB VRAM/exe only).
+- Verified: clippy clean, tests 3/3, release PASS; Large-scale screenshot shows clean edges, no visible blur. README size updated. Owner live check still pending for rotation at his DPI.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

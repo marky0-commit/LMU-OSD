@@ -21,7 +21,7 @@ Status: **work in progress** — no releases yet.
   custom wheel image: drop a 32-bit BMP named `wheel.bmp` beside the exe
   (square, centered — rules in `FEATURES.md`); embedded wheel is the default.
 - Release profile tuned (`lto`, `codegen-units = 1`, `strip`) — overlay
-  exe is ~4.2 MB. Near-zero CPU/GPU when idle; repaint only on new
+  exe is ~4.0 MB. Near-zero CPU/GPU when idle; repaint only on new
   telemetry samples, capped at 30fps while driving.
 
 ## Build
@@ -56,7 +56,7 @@ stays portable — copy it anywhere and settings travel with it.
 |---|---|
 | `src/main.rs` | Overlay app + tray + settings window + LMU reader |
 | `src/lib.rs` | Shared portable config load/save |
-| `assets/wheel.rgba` | Embedded steering-wheel texture (256×256 RGBA) |
+| `assets/wheel.rgba` | Embedded steering-wheel texture (128×128 RGBA) |
 | `TASKS.md` | Development task log |
 | `FEATURES.md` | Requested-but-unbuilt features (custom background / wheel image) |
 

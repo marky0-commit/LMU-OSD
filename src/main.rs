@@ -50,7 +50,7 @@ const TELEMETRY_OFFSET: usize = 128_464; // active u8, player_index u8, player_p
 const VEHICLE_SIZE: usize = 1_888;
 const MAX_VEHICLES: usize = 104;
 const HISTORY: usize = 300; // ~5 s @ 60 Hz
-const WHEEL_PX: usize = 256;
+const WHEEL_PX: usize = 128;
 const WHEEL_RGBA: &[u8] = include_bytes!("../assets/wheel.rgba"); // grey bg keyed transparent
 const _: () = assert!(WHEEL_RGBA.len() == WHEEL_PX * WHEEL_PX * 4);
 const WHEEL_MAX: usize = 1024; // custom wheel.bmp reject above this (fallback = embedded)
