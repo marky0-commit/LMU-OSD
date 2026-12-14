@@ -416,6 +416,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Rationale: displayed wheel is ~88 px (Normal) / ~108 px (Large) at 100% DPI, so 128 covers both; 64 would be visibly blurry, 256 was unused overkill. Perf unchanged (single quad; −192 KB VRAM/exe only).
 - Verified: clippy clean, tests 3/3, release PASS; Large-scale screenshot shows clean edges, no visible blur. README size updated. Owner live check still pending for rotation at his DPI.
 
+### 68. Settings-integration added to work list (2026-12-14, no code)
+- Owner asked if image features can live in Settings (guide/controls). Answer recorded in `FEATURES.md`: yes — dim slider with item 2 (`bg_dim`, like opacity); guide text = plain labels, zero cost; open-folder button via stdlib explorer; preview via egui Image optional. Reload button + on/off toggles rejected (live reload + file presence already cover them; toggles = needless state).
+- Work list renumbered: 1 wheel skin (built, owner test pending), 2 background image, 3 settings guide + controls, 4 optional PNG/JPEG. One-at-a-time order unchanged; item 3 waits for item 2.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

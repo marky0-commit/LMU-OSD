@@ -189,9 +189,31 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       live reload). Smallest slice; shares the BMP loader with item 2.
       *(Built 2026-12-14; owner live test pending — do not start item 2 yet.)*
 - [ ] **2. Background image** — custom `bg.bmp`, BMP only first, pill-bg-only
-      scope (canvas/bar tracks stay solid), center cover-crop + dim slider
-      (default 60%), live reload.
-- [ ] **3. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+      scope (canvas/bar tracks stay solid), center cover-crop + dim slider in
+      Settings (default 60%), live reload.
+- [ ] **3. Settings guide + image controls** — custom-image guide text inside
+      Settings (filename/folder/format/ratio), optional open-folder button,
+      optional wheel/bg preview. (Reload button and on/off toggles rejected:
+      live reload + file-presence already do those jobs — see below.)
+- [ ] **4. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+
+### Settings integration — possible? (owner asked 2026-12-14)
+
+Yes. Settings already hosts sliders/checkboxes, so:
+
+- **Dim slider (item 2):** yes — same pattern as opacity, persisted as `bg_dim`.
+- **Guide text in Settings:** yes — plain labels, zero deps/cost: drop
+  `bg.bmp`/`wheel.bmp` beside exe, formats, 4.3:1 / square, centered subject.
+- **Open-folder button:** yes — stdlib `explorer.exe <exe folder>`, small.
+- **Preview of current wheel/bg:** possible via egui `Image` on the loaded
+  textures; optional polish inside item 3.
+- **Reload button:** possible but redundant — live reload (~1 s) is decided. Skip.
+- **On/off toggles for images:** possible (config keys) but skip — file
+  presence already is the toggle; extra state only confuses users.
+
+Item 3 starts only after item 2 is built, polished, and owner-tested
+(one-at-a-time rule). A wheel-only guide shipped earlier would be a reorder —
+owner decision, not assistant's.
 
 ## Decisions locked by owner (2026-12-14)
 
