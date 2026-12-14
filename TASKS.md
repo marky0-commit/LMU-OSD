@@ -595,6 +595,10 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Screenshot: owner's attached in-game capture was not present anywhere on disk (searched Temp/Downloads; lean-terminal paste path doesn't resolve here) — README screenshot section lands in a follow-up commit once owner drops the file at `assets\screenshot.png`. No placeholder/broken image shipped.
 - Final verification before tag: clippy clean, tests 5/5, release build PASS (exe ~4.19 MB, icon embedded). GitHub *release page* creation needs `gh` (not installed) or web UI — tag pushed; owner creates release page attaching `target\release\lmu-osd.exe` (or installs gh + auth, then one command).
 
+### 105. GitHub release published (2026-12-14)
+- Owner completed `gh auth login`; release page created for tag v1.0.0 with `lmu-osd.exe` attached: https://github.com/marky0-commit/LMU-OSD/releases/tag/v1.0.0 (repo renamed on GitHub to LMU-OSD, still PRIVATE; local remote updated to match).
+- Pending owner action: drop in-game screenshot at `assets\screenshot.png` → embed in README + commit (follow-up on main; tag already pushed without it).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
