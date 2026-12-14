@@ -406,6 +406,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Verified: clippy clean, tests 3/3 (V5-mask variant + wrong-mask rejection added), release 4.24 MB. Live test with a V5/bitfields-shaped file loaded correctly.
 - Note: owner's original `wheel.bmp` was no longer present in `target\release` (or anywhere in project) at test time — needs re-drop beside exe; his format now works as-is.
 
+### 66. Owner's wheel is now the built-in default (2026-12-14)
+- Replaced embedded `assets/wheel.rgba` with owner's `Downloads\wheel.bmp` (512×512): center-cropped (already square), downscaled proportionally to 256×256 RGBA (262144 B, same as before — exe stays 4.24 MB, no stretch).
+- No code change needed: startup + reload fallback now resolves to the new embedded wheel; an external `wheel.bmp` beside the exe still overrides it live.
+- Verified: clippy clean, tests 3/3, release PASS; screenshot with NO `wheel.bmp` beside exe shows the new wheel as default. Config restored. Old asset backed up in temp only (git history retains it).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
