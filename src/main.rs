@@ -790,20 +790,24 @@ fn delete_tray_icon(hwnd: HWND) {
 }
 
 fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32, outline: bool) {
-    let font = FontId::proportional(size);
-    // dark outline (8 offsets) so text stays readable over bright bg art; main color untouched on top
+    // one layout, drawn 9x with override colors (was 9 layouts): glyphs from atlas cache, cheap
+    let galley = p.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::WHITE);
+    let min = Align2::CENTER_CENTER.anchor_size(pos, galley.size()).min;
+    let draw = |off: Vec2, col: Color32| {
+        p.add(egui::epaint::TextShape::new(min + off, galley.clone(), Color32::WHITE).with_override_text_color(col));
+    };
     if outline {
         let off = (size * 0.04).clamp(1.0, 1.75);
         let oc = Color32::from_black_alpha(185);
         for dx in [-off, 0.0, off] {
             for dy in [-off, 0.0, off] {
                 if dx != 0.0 || dy != 0.0 {
-                    p.text(pos + Vec2::new(dx, dy), Align2::CENTER_CENTER, s, font.clone(), oc);
+                    draw(Vec2::new(dx, dy), oc);
                 }
             }
         }
     }
-    p.text(pos, Align2::CENTER_CENTER, s, font, c);
+    draw(Vec2::ZERO, c);
 }
 
 /// Time-based trace x. `span` = elapsed width of the visible range, so the oldest
@@ -1092,16 +1096,16 @@ impl eframe::App for App {
                         let p1 = point(a, brake).to_vec2();
                         let p2 = point(b, brake).to_vec2();
                         let p3 = point((b + 1).min(last_smooth), brake).to_vec2();
-                        for step in 1..=6 {
-                            let t = step as f32 / 6.0;
+                        for step in 1..=4 {
+                            let t = step as f32 / 4.0;
                             let t2 = t * t;
                             let t3 = t2 * t;
                             let q = 0.5 * (2.0 * p1 + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p3 + p1 * 3.0 - p0 - p2 * 3.0) * t3);
                             out.push(Pos2::new(q.x.clamp(plot.min.x, plot.max.x), q.y.clamp(plot.min.y, plot.max.y)));
                         }
                     };
-                    let mut thr: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 6);
-                    let mut brk: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 6);
+                    let mut thr: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 4);
+                    let mut brk: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 4);
                     thr.push(point(first, false));
                     brk.push(point(first, true));
                     for i in (first + 1)..history.len() {
@@ -1202,6 +1206,7 @@ impl eframe::App for App {
         // exists up front: tray_proc can ShowWindow it directly even when no frame runs.
         {
             let st_arc = self.settings.clone();
+            let settings_visible = self.show_settings;
             ctx.show_viewport_deferred(
                 egui::ViewportId::from_hash_of("settings"),
                 egui::ViewportBuilder::default()
@@ -1214,6 +1219,9 @@ impl eframe::App for App {
                     // invisible deferred viewport otherwise defaults to immediate repaint,
                     // which spins the root loop at vsync (CPU/GPU churn measured 2026-12-14)
                     sctx.request_repaint_after(Duration::from_millis(500));
+                    if !settings_visible {
+                        return; // hidden window: no widget layout/draw work at all
+                    }
                     egui::CentralPanel::default().show(sctx, |ui| {
                         // settings-only typography/spacing: clone-on-write on this Ui, pill unaffected
                         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(15.5));

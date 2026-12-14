@@ -581,6 +581,12 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Backed up owner's beside-exe files (`bg.bmp`, `wheel.bmp`, `lmu-osd-config.txt`), deleted entire `target/`, fresh `cargo build --release` (82 s), restored owner files. Legacy `lmu-overlay-config.txt` not restored (new config supersedes; code fallback remains for fresh installs).
 - Verified: zero files matching telemetry/settings old names anywhere under `target/`; release root now only current `lmu-osd` artifacts + cargo lock files + owner's 3 files (build/examples/incremental dirs are standard cargo folders that regenerate). Fresh exe launches with owner's settings intact (Small, dim 38%, autohide on in screenshot), icon embedded.
 
+### 102. Perf optimization: single text layout, hidden-settings skip, trace subdiv 6→4 (2026-12-14)
+- Owner reported 5.9% CPU / ~2% GPU in Task Manager (live, pits) and asked to optimize toward 0%. Honest floor first: literal 0% CPU/GPU while driving a live 30 fps trace is impossible (PRIORITIES honest limit); idle/hidden already ~0% (0.016s/10s).
+- Changes (no behavior/look change intended): `txt()` layouts each string once and draws 9 `TextShape`s with override colors (was 9 layouts); settings callback early-returns when hidden (after its 500ms repaint horizon line); Catmull-Rom subdivisions 6→4 (points/frame 3600→2400, still smooth at 213px canvas).
+- Measured with live LMU data present (owner machine, pits): 0.531s CPU/10s ≈5.3% of one core ≈1.8ms/frame all-in. Remaining levers if owner wants lower: fps cap 30→20 (-33% CPU+GPU, less smooth) and/or trace stride-2 sampling (-~30% tessellation, ABS blips <60ms could be missed). Not applied — owner pick.
+- Verified: clippy clean, tests 5/5, release PASS; screenshots text outline/colors correct with new layout path, settings normal.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
