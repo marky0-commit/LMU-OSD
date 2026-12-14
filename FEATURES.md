@@ -223,11 +223,11 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       *(Taskbar toggle + paint-kick + pre-created Settings window built
       2026-12-14, TASKS §85. Owner checked: works perfectly.)*
 - [ ] **6. Settings guide + image controls** — custom-image guide text inside
-      Settings (filename/folder/format/ratio), optional open-folder button,
-      optional wheel/bg preview, HUD text outline toggle (Display section,
-      persisted `outline=1/0`, default on). (Reload button and image on/off
-      toggles rejected: live reload + file-presence already do those jobs —
-      see below.)
+      Settings (filename/folder/format/ratio) + HUD text outline toggle
+      (Display section, persisted `outline=1/0`, default on). Owner picked
+      lean v1 (2026-12-14): open-folder button + previews deferred. (Reload
+      button and image on/off toggles rejected: live reload + file-presence
+      already do those jobs — see below.)
 - [ ] **7. Settings organization pass** — after items 3+6 land in Settings,
       reorganize the window as a whole: logical order (Display incl. bg dim →
       Behavior → Images/guide → App), consistent spacing/labels, no duplicate
@@ -235,7 +235,15 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       if owner approves then), most-used controls visible first. Polish on top
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
-- [ ] **8. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+- [ ] **8. PNG/JPEG support — DEFERRED past v1.0.0** (owner picked none for v1,
+      2026-12-14; BMP-only ships in v1).
+
+### Finish-all to v1.0.0 (owner-directed 2026-12-14)
+
+Sequence, one at a time with owner test between: item 6 (guide + outline
+toggle) → item 7 (settings organization) → final perf numbers (owner) →
+release prep (version bump `1.0.0`, README + owner screenshots, final
+verification, tag `v1.0.0`, GitHub release). Item 9 (perf fix) already built.
 - [x] **9. Performance fix: settings-viewport repaint churn (owner-added last)** —
       always-registered Settings viewport defaulted to immediate repaint,
       spinning the root loop at vsync (owner saw ~5% CPU / 3% GPU).
