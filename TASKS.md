@@ -467,6 +467,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner: had to alt-tab to overlay every time LMU hit track. Fix: on hidden→visible transition OR connected rising edge (and visible), one `SetWindowPos(HWND_TOPMOST, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)` — raises pill above LMU instantly without activating it (focus/keyboard stay in LMU). Transition-only call, zero steady-state cost (perf asked/confirmed before build).
 - Verified: clippy clean, tests 4/4, release PASS; local autohide hide → tray show sequence returns pill correctly (owner anime bg visible in shot). LMU z-order confirmation pending owner test (borderless mode; exclusive fullscreen remains a known limit).
 
+### 79. Stay-on-top added as focused item 4; background checked complete (2026-12-14, no code)
+- Owner: §78 transition topmost insufficient — still alt-tabs to overlay after menu→track. Background image verified/checked by owner ("works perfectly" incl. outline polish) → item 3 marked [x].
+- Owner-directed priority insertion: new item 4 "Stay on top over LMU (focused bugfix)" ahead of guide/controls (renumbered 5), organization (6), PNG/JPEG (7). Scope recorded: diagnose timing/band, escalate throttled periodic NOACTIVATE topmost re-assert while visible + WS_EX_TOPMOST reapply; verify 3× menu→track, focus stays LMU.
+- No code this turn; item 4 is the next focus on owner go.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

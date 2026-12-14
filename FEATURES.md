@@ -193,31 +193,39 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       window (spec below). Owner asked for this first: placed before background
       so the dim slider and guide land in the finished layout.
       *(Built 2026-12-14; owner test pending — do not start item 3 yet.)*
-- [ ] **3. Background image** — custom `bg.bmp`, BMP only first, whole-pill
+- [x] **3. Background image** — custom `bg.bmp`, BMP only first, whole-pill
       scope (semi-dark canvas/tracks over image), upper-third focal
       cover-crop + dim slider in Settings (default 60%), live reload.
-      *(Built 2026-12-14; owner test pending — do not start item 4 yet.)*
-- [ ] **4. Settings guide + image controls** — custom-image guide text inside
+      *(Owner checked 2026-12-14: works perfectly, incl. text-outline polish.)*
+- [ ] **4. Stay on top over LMU (focused bugfix, owner-directed priority)** —
+      transition-only topmost (§78) was not enough: owner still alt-tabs to
+      the overlay after menu→track. Diagnose raise timing/band (LMU may
+      re-raise after our transition, or winit strips topmost), escalate to
+      throttled periodic `HWND_TOPMOST|SWP_NOACTIVATE` re-assert while visible
+      + reapply `WS_EX_TOPMOST` with the existing exstyle re-assert. Verify:
+      3× menu→track with no alt-tab, focus stays in LMU. Exclusive fullscreen
+      remains a documented limit.
+- [ ] **5. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview, HUD text outline toggle (Display section,
       persisted `outline=1/0`, default on). (Reload button and image on/off
       toggles rejected: live reload + file-presence already do those jobs —
       see below.)
-- [ ] **5. Settings organization pass** — after items 3+4 land in Settings,
+- [ ] **6. Settings organization pass** — after items 3+5 land in Settings,
       reorganize the window as a whole: logical order (Display incl. bg dim →
       Behavior → Images/guide → App), consistent spacing/labels, no duplicate
       controls, everything fits without clipping (window height adjusted only
       if owner approves then), most-used controls visible first. Polish on top
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
-- [ ] **6. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+- [ ] **7. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 
 Yes. Settings already hosts sliders/checkboxes, so:
 
 - **Dim slider (item 3):** yes — same pattern as opacity, persisted as `bg_dim`.
-- **Text outline toggle (item 4, owner added 2026-12-14):** yes — checkbox in
+- **Text outline toggle (item 5, owner added 2026-12-14):** yes — checkbox in
   Display (beside Background dim), persisted `outline=1/0`, default on. Off =
   previous single-pass `txt()` draws. Outline cost is negligible (see TASKS
   §76); toggle is preference/weak-PC insurance, not a budget requirement.
@@ -225,13 +233,13 @@ Yes. Settings already hosts sliders/checkboxes, so:
   `bg.bmp`/`wheel.bmp` beside exe, formats, 4.3:1 / square, centered subject.
 - **Open-folder button:** yes — stdlib `explorer.exe <exe folder>`, small.
 - **Preview of current wheel/bg:** possible via egui `Image` on the loaded
-  textures; optional polish inside item 4.
+  textures; optional polish inside item 5.
 - **Reload button:** possible but redundant — live reload (~1 s) is decided. Skip.
 - **On/off toggles for images:** possible (config keys) but skip — file
   presence already is the toggle; extra state only confuses users.
 
-Item 4 starts only after item 3 is built, polished, and owner-tested
-(one-at-a-time rule). A wheel-only guide shipped earlier would be a reorder —
+Item 5 starts only after item 4 (stay-on-top fix) is built, polished, and
+owner-tested (one-at-a-time rule). A wheel-only guide shipped earlier would be a reorder —
 owner decision, not assistant's.
 
 ### Settings redesign spec (owner, item 2 — professional + readable)
