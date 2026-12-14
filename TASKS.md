@@ -476,6 +476,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Escalation over §78 transition-only fix (owner: still alt-tabbed): (1) existing exstyle re-assert now also reapplies `WS_EX_TOPMOST` alongside `WS_EX_LAYERED` when either is stripped; (2) throttled 250 ms `HWND_TOPMOST|SWP_NOACTIVATE` re-assert while visible (and settings closed, so pill never covers Settings) — wins LMU's later re-raise within ~250 ms. Transition call kept for instant same-frame raise. No activation/focus change; 4 calls/s visible, none hidden.
 - Verified: clippy clean, tests 4/4, release PASS 4.07 MB. Local check: pill exstyle has LAYERED+TOPMOST set; foreground stayed on the browser across re-assert samples (no focus theft). Owner LMU test pending: 3× menu→track, no alt-tab, steering keys immediate.
 
+### 81. Stay-on-top root cause found: Win+D minimizes the pill (2026-12-14, diagnosis only)
+- Owner clarified trigger: open overlay → close settings → press Show Desktop → play LMU → overlay doesn't show (alt-tab restores it).
+- Local proof (keyboard Win+D, not COM ToggleDesktop which differs): pill `IsIconic=False→True` after Win+D, screenshot shows desktop with pill gone; second Win+D restores it. Pill is minimized, not just covered — `SetWindowPos(HWND_TOPMOST)` does not un-minimize, and our code draws happily to the minimized surface forever.
+- Planned fix (next build, on owner go): in the existing throttled visible check, if `IsIconic(hwnd)` then `ShowWindow(SW_RESTORE)` + immediately `force_foreground(previous_fg)` (existing helper) so focus returns to LMU same-frame; guard previous fg (not null/pill/settings). Fallback option if focus-fight annoys: WS_EX_TOOLWINDOW prevention test (also removes taskbar/alt-tab presence — behavior change, owner choice).
+- No app code changed this turn (owner: read first before code). Diagnosis scripts + screenshots in temp only.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
