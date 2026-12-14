@@ -32,11 +32,11 @@ use windows_sys::{
         UI::WindowsAndMessaging::{
             AppendMenuW, BringWindowToTop, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
-            GetWindowThreadProcessId, IsWindow, LoadIconW, PostMessageW, RegisterClassW, SetForegroundWindow,
+            GetWindowThreadProcessId, IsIconic, IsWindow, LoadIconW, PostMessageW, RegisterClassW, SetForegroundWindow,
             SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx,
             IDI_APPLICATION, GWL_EXSTYLE, HWND_TOPMOST, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
             SWP_NOMOVE, SWP_NOSIZE,
-            SWP_NOZORDER, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
+            SWP_NOZORDER, SW_RESTORE, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
             WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
         },
     },
@@ -927,7 +927,18 @@ impl eframe::App for App {
             // Skipped while settings is open so the pill never covers it. NOACTIVATE: focus stays LMU.
             if !desired_hidden && !self.show_settings && self.topmost_at.elapsed() >= Duration::from_millis(250) {
                 self.topmost_at = std::time::Instant::now();
-                unsafe { SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+                unsafe {
+                    // Show Desktop (Win+D) minimizes the pill; topmost alone won't un-minimize it.
+                    // Restore it, then hand foreground straight back (LMU keeps the keys).
+                    if IsIconic(self.hwnd) != 0 {
+                        let prev_fg = GetForegroundWindow();
+                        ShowWindow(self.hwnd, SW_RESTORE);
+                        if !prev_fg.is_null() && prev_fg != self.hwnd {
+                            force_foreground(prev_fg);
+                        }
+                    }
+                    SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
             }
         }
         self.is_hidden = desired_hidden;

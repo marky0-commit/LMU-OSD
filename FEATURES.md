@@ -206,7 +206,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       3× menu→track with no alt-tab, focus stays in LMU. Exclusive fullscreen
       remains a documented limit.
       *(Escalation built 2026-12-14; owner LMU test pending — 3× menu→track.)*
-      *(Root cause found: Win+D minimizes pill — see TASKS §81; un-minimize fix next.)*
+      *(Root cause: Win+D minimizes pill — TASKS §81. Un-minimize fix built 2026-12-14 (§82); owner LMU retest pending.)*
 - [ ] **5. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview, HUD text outline toggle (Display section,

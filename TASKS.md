@@ -482,6 +482,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Planned fix (next build, on owner go): in the existing throttled visible check, if `IsIconic(hwnd)` then `ShowWindow(SW_RESTORE)` + immediately `force_foreground(previous_fg)` (existing helper) so focus returns to LMU same-frame; guard previous fg (not null/pill/settings). Fallback option if focus-fight annoys: WS_EX_TOOLWINDOW prevention test (also removes taskbar/alt-tab presence — behavior change, owner choice).
 - No app code changed this turn (owner: read first before code). Diagnosis scripts + screenshots in temp only.
 
+### 82. Item 4 fix built: un-minimize pill after Show Desktop (2026-12-14)
+- In the throttled visible topmost tick: if `IsIconic(hwnd)`, capture foreground, `ShowWindow(SW_RESTORE)`, then `force_foreground(prev)` (guarded non-null/not-pill) so LMU keeps focus same-frame. Fires only while visible+settings closed; while auto-hidden it waits until track-show frame (tick overdue → immediate).
+- Verified: clippy clean, tests 4/4, release PASS. Keyboard Win+D local test: before iconic=True (pre-fix) → now iconic=False 1 s after Win+D, pill visible over desktop in screenshot, foreground unchanged (desktop fg preserved, not pill). Owner LMU sequence retest pending: Win+D → launch LMU → track, expect pill present with no alt-tab.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
