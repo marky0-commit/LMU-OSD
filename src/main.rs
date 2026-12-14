@@ -1190,7 +1190,7 @@ impl eframe::App for App {
             ctx.show_viewport_deferred(
                 egui::ViewportId::from_hash_of("settings"),
                 egui::ViewportBuilder::default()
-                    .with_inner_size([420.0, 360.0])
+                    .with_inner_size([420.0, 440.0])
                     .with_resizable(false)
                     .with_always_on_top() // above borderless LMU, like the overlay pill
                     .with_visible(self.show_settings)
@@ -1204,11 +1204,10 @@ impl eframe::App for App {
                         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(15.5));
                         ui.style_mut().text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(15.5));
                         ui.style_mut().text_styles.insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
-                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 1.0);
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 2.0);
                         ui.spacing_mut().button_padding = egui::vec2(10.0, 4.0);
                         ui.spacing_mut().slider_width = 280.0;
                         let mut st = st_arc.lock().unwrap();
-                        let _area = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                         ui.heading("LMU Overlay Settings");
                         ui.separator();
                         ui.label(egui::RichText::new("Display").strong().size(16.5));
@@ -1240,7 +1239,6 @@ impl eframe::App for App {
                         if sctx.input(|i| i.viewport().close_requested()) {
                             st.close_requested = true;
                         }
-                        });
                     });
                 },
             );

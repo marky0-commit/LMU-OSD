@@ -236,6 +236,9 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       if owner approves then), most-used controls visible first. Polish on top
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
+      *(Built 2026-12-14, TASKS §93: ScrollArea removed, spacing restored to
+      §72 values, window 420×440 so all sections fit without scrolling;
+      owner approval of height at test.)*
 - [ ] **8. Rename to LMU Input Overlay + minimal logo (owner-directed, before cleanup)** —
       Rename everywhere: Cargo package/bin `lmu-input-overlay` (+ lib crate import),
       window title `LMU Input Overlay`, settings title `LMU Input Overlay Settings`

@@ -538,6 +538,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner confirmed settings guide + outline toggle works perfectly: item 6 marked [x] in FEATURES.
 - Next: item 7 settings organization pass (final layout call incl. height/scroll), on owner build go.
 
+### 93. Item 7 built: settings organization (no-scroll fit at 420×440) (2026-12-14)
+- Final layout kept in spec order: Display (Size inline row, Opacity, Background dim, Text outline) → Behavior (Locked, Auto-hide) → Images (guide) → App (Quit). Removed item-6 interim ScrollArea; restored comfortable spacing (item 8×2, button padding 10×4) and §72 typography (Body/Button 15.5, Heading 20, sections 16.5).
+- Height 360→440 (within item-7 spec allowance for owner approval at test): screenshot shows every section + Quit with bottom margin, no clipping, no scrollbar. 320 was owner-locked pre-guide (§71); 440 is the fit cost of guide+toggle — owner can veto back to scroll/compact at test.
+- Verified: clippy clean, tests 4/4, release PASS; settings screenshot fit; CPU open-settings delta 0.078 s/6 s incl. startup. Logic untouched (same diff/save/focus paths proven §72/§85).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
