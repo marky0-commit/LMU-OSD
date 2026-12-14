@@ -534,6 +534,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Fit: guide+toggle overflowed 320 (Quit clipped at 320 and 360) → window 420×360 + ScrollArea wrap (interim; item 7 organization owns final layout/height call). Screenshot: guide fully visible, App/Quit one short scroll away.
 - Verified: clippy clean, tests 4/4, release PASS 4.07 MB. Live: outline on/off via config reload screenshots (WAITING text gains/loses dark edge over bright test bg); settings interactions reuse proven diff→save path (opacity slider click-proven §85). Owner test pending.
 
+### 92. Item 6 checked by owner (2026-12-14, no code)
+- Owner confirmed settings guide + outline toggle works perfectly: item 6 marked [x] in FEATURES.
+- Next: item 7 settings organization pass (final layout call incl. height/scroll), on owner build go.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

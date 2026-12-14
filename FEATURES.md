@@ -222,13 +222,13 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       once window exists. Perf: transitions/user-clicks only, zero steady cost.
       *(Taskbar toggle + paint-kick + pre-created Settings window built
       2026-12-14, TASKS §85. Owner checked: works perfectly.)*
-- [ ] **6. Settings guide + image controls** — custom-image guide text inside
+- [x] **6. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio) + HUD text outline toggle
       (Display section, persisted `outline=1/0`, default on). Owner picked
       lean v1 (2026-12-14): open-folder button + previews deferred. (Reload
       button and image on/off toggles rejected: live reload + file-presence
       already do those jobs — see below.)
-      *(Built 2026-12-14, TASKS §91; owner test pending.)*
+      *(Built 2026-12-14, TASKS §91. Owner checked: works perfectly.)*
 - [ ] **7. Settings organization pass** — after items 3+6 land in Settings,
       reorganize the window as a whole: logical order (Display incl. bg dim →
       Behavior → Images/guide → App), consistent spacing/labels, no duplicate
