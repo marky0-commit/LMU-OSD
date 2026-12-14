@@ -420,6 +420,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner asked if image features can live in Settings (guide/controls). Answer recorded in `FEATURES.md`: yes — dim slider with item 2 (`bg_dim`, like opacity); guide text = plain labels, zero cost; open-folder button via stdlib explorer; preview via egui Image optional. Reload button + on/off toggles rejected (live reload + file presence already cover them; toggles = needless state).
 - Work list renumbered: 1 wheel skin (built, owner test pending), 2 background image, 3 settings guide + controls, 4 optional PNG/JPEG. One-at-a-time order unchanged; item 3 waits for item 2.
 
+### 69. Settings redesign added as work item 2 (2026-12-14, no code)
+- Owner asked: professional settings redesign, performance-controlled, accessible/easy-to-read, current window too small; placement delegated.
+- Placed as item 2 (right after wheel skin owner's test, before background) so dim slider + guide land in finished layout. List renumbered: 1 wheel skin, 2 settings redesign, 3 background image, 4 settings guide/controls, 5 optional PNG/JPEG.
+- Spec in `FEATURES.md`: ~420×320 fixed window, grouped sections (Display/Behavior/App), larger built-in fonts, bigger targets/spacing, descriptive/high-contrast labels, keyboard focus kept; all existing behaviors preserved. Perf guardrails: drawn only when open, no animations/textures/deps in this item, heartbeat/caps untouched.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

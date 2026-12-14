@@ -186,34 +186,61 @@ Do in this order. Finish, polish, verify, and owner-test each item completely
 before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 
 - [ ] **1. Wheel skin** — custom `wheel.bmp` (32-bit alpha, center-crop square,
-      live reload). Smallest slice; shares the BMP loader with item 2.
-      *(Built 2026-12-14; owner live test pending — do not start item 2 yet.)*
-- [ ] **2. Background image** — custom `bg.bmp`, BMP only first, pill-bg-only
+      live reload). Smallest slice; shares the BMP loader with item 3.
+      *(Built 2026-12-14; owner live test pending — do not start the next item yet.)*
+- [ ] **2. Settings redesign** — professional, bigger, easy-to-read settings
+      window (spec below). Owner asked for this first: placed before background
+      so the dim slider and guide land in the finished layout.
+- [ ] **3. Background image** — custom `bg.bmp`, BMP only first, pill-bg-only
       scope (canvas/bar tracks stay solid), center cover-crop + dim slider in
       Settings (default 60%), live reload.
-- [ ] **3. Settings guide + image controls** — custom-image guide text inside
+- [ ] **4. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview. (Reload button and on/off toggles rejected:
       live reload + file-presence already do those jobs — see below.)
-- [ ] **4. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+- [ ] **5. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 
 Yes. Settings already hosts sliders/checkboxes, so:
 
-- **Dim slider (item 2):** yes — same pattern as opacity, persisted as `bg_dim`.
+- **Dim slider (item 3):** yes — same pattern as opacity, persisted as `bg_dim`.
 - **Guide text in Settings:** yes — plain labels, zero deps/cost: drop
   `bg.bmp`/`wheel.bmp` beside exe, formats, 4.3:1 / square, centered subject.
 - **Open-folder button:** yes — stdlib `explorer.exe <exe folder>`, small.
 - **Preview of current wheel/bg:** possible via egui `Image` on the loaded
-  textures; optional polish inside item 3.
+  textures; optional polish inside item 4.
 - **Reload button:** possible but redundant — live reload (~1 s) is decided. Skip.
 - **On/off toggles for images:** possible (config keys) but skip — file
   presence already is the toggle; extra state only confuses users.
 
-Item 3 starts only after item 2 is built, polished, and owner-tested
+Item 4 starts only after item 3 is built, polished, and owner-tested
 (one-at-a-time rule). A wheel-only guide shipped earlier would be a reorder —
 owner decision, not assistant's.
+
+### Settings redesign spec (owner, item 2 — professional + readable)
+
+Current window is 340×250 — too small. Redesign is layout/text only: every
+existing control and behavior (apply-on-change, always-on-top, focus,
+close = hide window, Quit) stays identical.
+
+- **Bigger window:** ~420×320 logical (still fixed-size, no resize handle),
+  one screen of space for grouped sections below.
+- **Clear sections with headings + separators:** *Display* (Size, Opacity),
+  *Behavior* (Locked, Auto-hide), *App* (Quit overlay). Item 3/4 controls
+  slot into these groups later without another redesign.
+- **Readable text:** larger body/heading font sizes (egui text-style override,
+  built-in fonts only — no new font assets), high-contrast labels, no tiny
+  grey helper text for anything important.
+- **Easy targets:** more padding/spacing around checkboxes, slider, and
+  buttons; visible slider value; left-aligned labels with aligned controls.
+- **Accessible:** descriptive labels on every control ("Locked
+  (click-through)" style kept), state never by color alone (checkbox +
+  text both show it), keyboard-focusable widgets stay enabled.
+- **Performance guardrails (non-negotiable):** window drawn only while open
+  (closed = zero cost, as today); no animations, no extra textures/previews
+  in this item, no new dependencies or assets; repaint heartbeat and
+  30 fps driving cap untouched.
 
 ## Decisions locked by owner (2026-12-14)
 
