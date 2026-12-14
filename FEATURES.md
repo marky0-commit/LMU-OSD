@@ -235,7 +235,16 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       if owner approves then), most-used controls visible first. Polish on top
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
-- [ ] **8. Cleanup pass (last step before release)** — remove redundant/
+- [ ] **8. Rename to LMU Input Overlay + minimal logo (owner-directed, before cleanup)** —
+      Rename everywhere: Cargo package/bin `lmu-input-overlay` (+ lib crate import),
+      window title `LMU Input Overlay`, settings title `LMU Input Overlay Settings`
+      (incl. title-search string), tray tip + class, kill-other-process imagename,
+      config file `lmu-input-overlay-config.txt` (read legacy name as migration
+      fallback, save new), README/PLAN/FEATURES headers (TASKS history keeps old name).
+      Logo: monochrome circle + trace-line glyph as embedded `assets/logo.rgba` —
+      README/GitHub display + runtime tray HICON built from embedded pixels (GDI,
+      no decoder dep). LICENSE already MIT/`Copyright (c) 2026 Mark Harvey Dolera` — verified, unchanged.
+- [ ] **9. Cleanup pass (last step before release)** — remove redundant/
       useless code, dead comments, stale docs; align FEATURES/PLAN/README/
       TASKS. Verify clippy clean, tests pass, release builds, full smoke
       (launch, settings, tray, hide/show, bg+wheel) — behavior identical,
@@ -244,10 +253,11 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 ### Finish-all to v1.0.0 (owner-directed 2026-12-14)
 
 Sequence, one at a time with owner test between: item 6 (guide + outline
-toggle) → item 7 (settings organization) → item 8 (cleanup pass) → final
-perf numbers (owner) → release prep (version bump `1.0.0`, README + owner
-screenshots, final verification, tag `v1.0.0`, GitHub release). Item 9 (perf fix) already built.
-- [x] **9. Performance fix: settings-viewport repaint churn (owner-added last)** —
+toggle) → item 7 (settings organization) → item 8 (rename + logo) → item 9
+(cleanup pass) → final perf numbers (owner) → release prep (version bump
+`1.0.0`, README + owner screenshots, final verification, tag `v1.0.0`,
+GitHub release). Item 10 (perf fix) already built.
+- [x] **10. Performance fix: settings-viewport repaint churn (owner-added last)** —
       always-registered Settings viewport defaulted to immediate repaint,
       spinning the root loop at vsync (owner saw ~5% CPU / 3% GPU).
       Fix: `request_repaint_after(500ms)` in the settings callback.

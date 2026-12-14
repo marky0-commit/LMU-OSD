@@ -1,4 +1,4 @@
-# LMU Telemetry Overlay — Task Log
+# LMU Input Overlay — Task Log
 
 Project: ultra-lightweight Rust (`eframe`/`egui` + `windows-sys`) Windows overlay for Le Mans Ultimate (`LMU_Data` shared memory). No WebView.
 Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/codegen-units=1/strip`).
@@ -522,6 +522,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 ### 89. PNG item replaced by cleanup pass as last pre-release step (2026-12-14, no code)
 - Owner: remove PNG support from the list, replace with cleanup-everything last step (redundant/useless removal, verify nothing breaks). FEATURES item 8 PNG/JPEG → cleanup pass; finish-all sequence + PLAN queue updated (…→ organization → cleanup → perf numbers → release). PNG mentions remaining in FEATURES are historical format analysis + user-guide warning that PNG files won't load (BMP-only) — not planned support.
 - No code changed this turn.
+
+### 90. Rename+logo inserted as item 8 before cleanup (2026-12-14, no code)
+- Owner Q&A locked: name = **LMU Input Overlay**; logo = monochrome circle+trace-line glyph; scope = README + tray icon (no exe .ico this round). LICENSE verified already present (MIT, Copyright (c) 2026 Mark Harvey Dolera) — no change needed.
+- FEATURES: new item 8 rename+logo with full touchpoint inventory (Cargo package/bin + lib import rename, window/settings titles incl. title-search, tray tip/class, kill imagename, config rename with legacy-read migration, doc headers; TASKS history keeps old name). Cleanup renumbered 9, perf 10. PLAN queue + title updated; finish sequence now 6→7→8 rename→9 cleanup→perf→release.
+- No code changed this turn (owner: ask first). Rename build is next after items 6–7, per sequence.
 
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).

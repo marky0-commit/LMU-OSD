@@ -1,4 +1,4 @@
-# PLAN — LMU Telemetry Overlay (compact, current state)
+# PLAN — LMU Input Overlay (compact, current state)
 
 Status: **working, v1.0.0 release in prep (owner-directed 2026-12-14), private repo until release.** `TASKS.md` = history log. `PRIORITIES.md` = locked principles (do not edit without owner instruction).
 
@@ -12,9 +12,10 @@ Status: **working, v1.0.0 release in prep (owner-directed 2026-12-14), private r
 
 1. **Settings guide + outline toggle** (FEATURES item 6) — build, polish, owner-test.
 2. **Settings organization pass** (FEATURES item 7) — build, polish, owner-test.
-3. **Cleanup pass** (FEATURES item 8) — remove redundant/useless code + stale docs, full verification, nothing breaks.
-4. **Final perf numbers** (owner in LMU): CPU/GPU/RAM driving vs PRIORITIES budgets.
-5. **Release v1.0.0**: version bump to `1.0.0`, README final + owner screenshots, final clippy/test/release verification, tag `v1.0.0`, GitHub release with the single exe.
+3. **Rename to LMU Input Overlay + minimal logo** (FEATURES item 8) — build, polish, owner-test.
+4. **Cleanup pass** (FEATURES item 9) — remove redundant/useless code + stale docs, full verification, nothing breaks.
+5. **Final perf numbers** (owner in LMU): CPU/GPU/RAM driving vs PRIORITIES budgets.
+6. **Release v1.0.0**: version bump to `1.0.0`, README final + owner screenshots, final clippy/test/release verification, tag `v1.0.0`, GitHub release with the single exe.
 - Deferred past v1: ABS/TC labels, trace source toggle (only if owner approves later).
 
 ## Known limits (accepted)
