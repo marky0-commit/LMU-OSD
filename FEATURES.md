@@ -220,6 +220,8 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       runs even while LMU occludes the pill (hover-equivalent without hover).
       Already built (§83): un-minimize in `tray_proc`, focus retries burn only
       once window exists. Perf: transitions/user-clicks only, zero steady cost.
+      *(Taskbar toggle + paint-kick + pre-created Settings window built
+      2026-12-14, TASKS §85; owner LMU retest pending.)*
 - [ ] **6. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio), optional open-folder button,
       optional wheel/bg preview, HUD text outline toggle (Display section,

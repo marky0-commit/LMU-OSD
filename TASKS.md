@@ -499,6 +499,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
   3. Verify: clippy/tests/release; local exstyle bit on/off across hide/show; minimized tray-Settings scenario (§83) still passes; owner LMU check (menu no taskbar btn → track btn+pill back, tray Settings immediate).
 - Perf: zero steady-state cost — no new timers/frames/textures; calls occur only on hide/show transitions and tray clicks. Driving/idle budgets unchanged. Scope recorded in FEATURES item 5.
 
+### 85. Item 5 completed: taskbar toggle + tray paint-kick + pre-created Settings (2026-12-14)
+- Taskbar toggle: hide transitions (auto-hide or forced) set `WS_EX_TOOLWINDOW` (in existing exstyle re-assert, writes only on mismatch) → no taskbar/alt-tab while hidden, tray-only; cleared same-frame on show/track. Verified 3 launch cycles: visible tool=False, hidden tool=True persists, layered/topmost intact.
+- Tray paint-kick: `kick_pill()` (renamed from unminimize_pill) on Settings/Show-Hide/left-click = un-minimize + topmost NOACTIVATE + `UpdateWindow` forced paint (from `Graphics::Gdi` in windows-sys 0.59).
+- Pre-created Settings: viewport now always registered with `with_visible(show_settings)` (hidden window exists from startup); `tray_proc` Settings branch `ShowWindow(SW_SHOWNOACTIVATE)` directly — appears with zero frames. Replaces reliance on deferred creation timing (observed 9.7 s stall in minimized-hide scenario before this step, instant after).
+- Verified: clippy clean, tests 4/4, release PASS 4.07 MB. Scenarios: (1) hidden+minimized → tray Settings visible+foreground immediately, pill un-minimized, tool bit cleared; (2) reopened Settings interactive — click landed on Opacity slider (74%, saved; test coords stale from §74 layout, not an app bug). CPU delta over test window ~0.3 s total. Owner LMU retest pending: menu (no taskbar btn) → track (btn+pill back) → tray Settings immediate.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

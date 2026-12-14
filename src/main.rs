@@ -21,6 +21,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM},
+        Graphics::Gdi::UpdateWindow,
         System::{
             Memory::{
                 MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, MEMORY_MAPPED_VIEW_ADDRESS,
@@ -36,7 +37,7 @@ use windows_sys::{
             SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx,
             IDI_APPLICATION, GWL_EXSTYLE, HWND_TOPMOST, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
             SWP_NOMOVE, SWP_NOSIZE,
-            SWP_NOZORDER, SW_RESTORE, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
+            SWP_NOZORDER, SW_RESTORE, SW_SHOWNA, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
             WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
         },
     },
@@ -612,15 +613,20 @@ static PILL_HWND: AtomicIsize = AtomicIsize::new(0);
 /// Show Desktop (Win+D) minimizes the pill, and while minimized no redraws are
 /// delivered — update() stalls, so tray events queue up unprocessed and the
 /// deferred settings window never gets created (hovering the taskbar icon
-/// "fixed" it by restoring the window). Tray commands must un-minimize here,
-/// in the window proc, which always runs.
-fn unminimize_pill() {
+/// "fixed" it by restoring the window). Tray commands must act here, in the
+/// window proc, which always runs: un-minimize, raise topmost (no activate),
+/// then UpdateWindow forces a synchronous paint so a frame runs immediately
+/// even while LMU occludes the pill (the hover effect, without hovering).
+fn kick_pill() {
     let h = PILL_HWND.load(Ordering::Relaxed);
     if h != 0 {
+        let hwnd = h as HWND;
         unsafe {
-            if IsIconic(h as HWND) != 0 {
-                ShowWindow(h as HWND, SW_RESTORE);
+            if IsIconic(hwnd) != 0 {
+                ShowWindow(hwnd, SW_RESTORE);
             }
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            UpdateWindow(hwnd);
         }
     }
 }
@@ -654,7 +660,7 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
             }
         };
         match (lparam & 0xffff) as u32 {
-            WM_LBUTTONUP => { unminimize_pill(); send(TrayEvent::ToggleShow) }
+            WM_LBUTTONUP => { kick_pill(); send(TrayEvent::ToggleShow) }
             WM_RBUTTONUP | WM_CONTEXTMENU => unsafe {
                 let menu = CreatePopupMenu();
                 if !menu.is_null() {
@@ -677,8 +683,17 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
                     // standard tray-menu pattern: return focus so the next click is not swallowed
                     PostMessageW(hwnd, WM_NULL, 0, 0);
                     match cmd {
-                        1001 => { unminimize_pill(); send(TrayEvent::OpenSettings) }
-                        1002 => { unminimize_pill(); send(TrayEvent::ToggleShow) }
+                        1001 => {
+                            kick_pill();
+                            send(TrayEvent::OpenSettings);
+                            // show directly from the proc: needs no frame, so it appears
+                            // even while the pill is occluded/minimized and update() stalls
+                            let sh = settings_hwnd();
+                            if !sh.is_null() {
+                                ShowWindow(sh, SW_SHOWNOACTIVATE);
+                            }
+                        }
+                        1002 => { kick_pill(); send(TrayEvent::ToggleShow) }
                         1003 => send(TrayEvent::Quit),
                         _ => {}
                     }
@@ -922,11 +937,18 @@ impl eframe::App for App {
         if !self.hwnd.is_null() {
             // winit strips WS_EX_LAYERED every frame; re-assert before paint or LWA silently fails.
             // WS_EX_TOPMOST reapplied here too (same strip risk) so the pill keeps its band.
+            // Hidden => WS_EX_TOOLWINDOW: no taskbar button / alt-tab entry, tray-only
+            // (still running); restored automatically on the hide->show transition.
             unsafe {
                 let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
-                let want = (WS_EX_LAYERED | WS_EX_TOPMOST) as isize;
-                if ex & want != want {
-                    SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex | want);
+                let tool = WS_EX_TOOLWINDOW as isize;
+                let mut want = (WS_EX_LAYERED | WS_EX_TOPMOST) as isize;
+                if desired_hidden {
+                    want |= tool;
+                }
+                if ex & want != want || (!desired_hidden && ex & tool != 0) {
+                    let new_ex = if desired_hidden { ex | want } else { (ex & !tool) | want };
+                    SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, new_ex);
                     SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
                     self.applied_pct = u32::MAX;
                 }
@@ -1155,7 +1177,9 @@ impl eframe::App for App {
                     texture_id: tex.id(),
                 }));
             });
-        if self.show_settings {
+        // Settings viewport always registered (hidden when closed) so its window
+        // exists up front: tray_proc can ShowWindow it directly even when no frame runs.
+        {
             let st_arc = self.settings.clone();
             ctx.show_viewport_deferred(
                 egui::ViewportId::from_hash_of("settings"),
@@ -1163,6 +1187,7 @@ impl eframe::App for App {
                     .with_inner_size([420.0, 320.0])
                     .with_resizable(false)
                     .with_always_on_top() // above borderless LMU, like the overlay pill
+                    .with_visible(self.show_settings)
                     .with_title("LMU Overlay Settings"),
                 move |sctx, _class| {
                     egui::CentralPanel::default().show(sctx, |ui| {
