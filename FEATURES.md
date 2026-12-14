@@ -222,7 +222,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       once window exists. Perf: transitions/user-clicks only, zero steady cost.
       *(Taskbar toggle + paint-kick + pre-created Settings window built
       2026-12-14, TASKS §85. Owner checked: works perfectly.)*
-      *(Exe file icon added 2026-12-14, §98: multi-size ICO via winresource/rc.exe.)*
+      *(Exe file icon added 2026-12-14, §98. Owner checked: works perfectly.)*
 - [x] **6. Settings guide + image controls** — custom-image guide text inside
       Settings (filename/folder/format/ratio) + HUD text outline toggle
       (Display section, persisted `outline=1/0`, default on). Owner picked
@@ -240,7 +240,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       *(Built 2026-12-14, TASKS §93: ScrollArea removed, spacing restored to
       §72 values, window 420×440 so all sections fit without scrolling.
       Owner checked: works perfectly — height approved.)*
-- [ ] **8. Rename to LMU-OSD + minimal logo (owner-directed, before cleanup)** —
+- [x] **8. Rename to LMU-OSD + minimal logo (owner-directed, before cleanup)** —
       Rename everywhere: Cargo package/bin `lmu-osd` (+ lib crate import),
       window title `LMU-OSD`, settings title `LMU-OSD Settings`
       (incl. title-search string), tray tip + class, kill-other-process imagename,

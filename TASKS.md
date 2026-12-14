@@ -566,6 +566,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner asked for the EXE icon too. Regenerated `assets/logo.ico` as multi-size (16/20/24/32/48/64/128/256 PNG entries from dark logo.png); added `winresource` build-dependency + `build.rs` (`rc.exe` from Windows SDK) embedding it as the PE icon resource. Runtime-only dep unchanged; build now needs rc.exe (standard SDK path auto-found).
 - Verified: clippy clean, tests 5/5, release PASS 4.19 MB. `ExtractIconEx` on the built exe returns the glyph (32×32 saved + viewed). Launch smoke screenshot: settings title bar shows the logo (window icon also set in §97), layout/DPI normal.
 
+### 99. Item 8 checked by owner (2026-12-14, no code)
+- Owner confirmed rename + logo (incl. exe file icon) works perfectly: item 8 marked [x] in FEATURES.
+- Next: item 9 cleanup pass (last pre-release step), on owner build go.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
