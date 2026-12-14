@@ -248,6 +248,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       Logo: monochrome circle + trace-line glyph as embedded `assets/logo.rgba` —
       README/GitHub display + runtime tray HICON built from embedded pixels (GDI,
       no decoder dep). LICENSE already MIT/`Copyright (c) 2026 Mark Harvey Dolera` — verified, unchanged.
+      *(Built 2026-12-14, TASKS §96; owner visual check pending.)*
 - [ ] **9. Cleanup pass (last step before release)** — remove redundant/
       useless code, dead comments, stale docs; align FEATURES/PLAN/README/
       TASKS. Verify clippy clean, tests pass, release builds, full smoke

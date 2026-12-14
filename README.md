@@ -1,4 +1,6 @@
-# LMU Telemetry Overlay
+# LMU-OSD
+
+<p align="center"><img src="assets/logo.png" width="128" alt="LMU-OSD logo"></p>
 
 Ultra-lightweight, standalone Windows desktop telemetry overlay for
 **Le Mans Ultimate** (`LMU_Data` shared memory), written in Rust with
@@ -17,7 +19,7 @@ Status: **work in progress** — no releases yet.
 - Built-in settings window + system-tray icon/menu (Show/Hide, Settings,
   Quit): size, locked/click-through, auto-hide off-track, opacity.
   Changes apply instantly. Single exe — no separate settings app.
-- Portable config: `lmu-overlay-config.txt` stored beside the exe. Optional
+- Portable config: `lmu-osd-config.txt` stored beside the exe. Optional
   custom wheel image: drop a 32-bit BMP named `wheel.bmp` beside the exe
   (square, centered - rules in `FEATURES.md`); embedded wheel is the default.
   Optional background: drop a BMP named `bg.bmp` beside the exe (whole pill,
@@ -36,14 +38,14 @@ cargo build --release
 
 Output in `target\release\`:
 
-- `lmu-telemetry-overlay.exe` — HUD + settings + tray, all in one exe
+- `lmu-osd.exe` — HUD + settings + tray, all in one exe
 
-Config is stored beside the exe (`lmu-overlay-config.txt`), so the exe
+Config is stored beside the exe (`lmu-osd-config.txt`), so the exe
 stays portable — copy it anywhere and settings travel with it.
 
 ## Usage
 
-1. Launch `lmu-telemetry-overlay.exe` — the settings window opens with the
+1. Launch `lmu-osd.exe` — the settings window opens with the
    overlay. It reopens from the tray icon → **Settings** at any time (icon may
    sit under the `^` overflow in the taskbar tray area).
 2. Start Le Mans Ultimate (borderless/windowed recommended so the overlay
@@ -59,6 +61,7 @@ stays portable — copy it anywhere and settings travel with it.
 | `src/main.rs` | Overlay app + tray + settings window + LMU reader |
 | `src/lib.rs` | Shared portable config load/save |
 | `assets/wheel.rgba` | Embedded steering-wheel texture (128×128 RGBA) |
+| `assets/logo.rgba` / `assets/logo.png` | Minimal logo (tray icon + docs) |
 | `TASKS.md` | Development task log |
 | `FEATURES.md` | Custom-image guide + feature work list |
 

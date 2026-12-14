@@ -551,6 +551,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner dismissed two interview rounds, then proposed **LMU-OSD** directly: locked as the app name (supersedes §90 "LMU Input Overlay"). OSD = on-screen display; short, functional, minimal.
 - Updated ahead of build: FEATURES item 8 inventory (package/bin `lmu-osd`, titles, config `lmu-osd-config.txt`), PLAN/TASKS headers. Logo direction unchanged (monochrome circle+trace, README+tray). Actual rename build remains item 8 in sequence.
 
+### 96. Item 8 built: rename to LMU-OSD + minimal logo (2026-12-14)
+- Package/bin `lmu-osd` (+lib crate `lmu_osd`), exe `lmu-osd.exe`; titles LMU-OSD / LMU-OSD Settings everywhere incl. title-search; tray tip `LMU-OSD`, class `LMU_OSD_Wnd`; kill-other imagename updated.
+- Config renamed `lmu-osd-config.txt` with legacy fallback read (pre-rename file loads, next save writes new name — migration verified: legacy scale=2 loaded as Large, tray Quit wrote new config scale=2).
+- Logo: generated monochrome circle+trace glyph — `assets/logo.rgba` (128² embedded, +64 KB exe) for runtime tray HICON (GDI DIBSection box-downsampled 32px, generic-icon fallback on failure) and `assets/logo.png` (dark rounded square) displayed at README top. No exe .ico (owner scope pick).
+- Verified: clippy clean, tests 4/4 (`cargo test --bin lmu-osd`), release PASS 4.13 MiB; settings screenshot shows new title + migrated Large; tray Quit worked with new icon path. Tray glyph itself sits in overflow locally — owner visual check pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

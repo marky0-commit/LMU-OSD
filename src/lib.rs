@@ -23,14 +23,20 @@ impl Default for Config {
 /// Portable: config lives next to the exes.
 pub fn config_path() -> std::path::PathBuf {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
-        return dir.join("lmu-overlay-config.txt");
+        return dir.join("lmu-osd-config.txt");
     }
-    std::path::PathBuf::from("lmu-overlay-config.txt")
+    std::path::PathBuf::from("lmu-osd-config.txt")
 }
 
 pub fn load_config() -> Config {
     let mut cfg = Config::default();
-    let Ok(text) = std::fs::read_to_string(config_path()) else { return cfg };
+    let path = config_path();
+    // legacy fallback: pre-rename config beside the exe still loads (migrates on next save)
+    let legacy = path.parent().map(|p| p.join("lmu-overlay-config.txt"));
+    let text = std::fs::read_to_string(&path)
+        .ok()
+        .or_else(|| legacy.and_then(|l| std::fs::read_to_string(l).ok()));
+    let Some(text) = text else { return cfg };
     for line in text.lines() {
         if let Some((k, v)) = line.split_once('=') {
             match k {

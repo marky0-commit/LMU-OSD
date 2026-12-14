@@ -6,7 +6,7 @@ Status: **working, v1.0.0 release in prep (owner-directed 2026-12-14), private r
 
 - Overlay pill: trace (time-based, smoothed, ABS yellow), brake/throttle bars, gear+speed, wheel icon. Plain rectangle pill.
 - Settings window opens with the overlay and reopens from tray → Settings (always on top, focused): size / locked / auto-hide / opacity / background dim. Custom `bg.bmp` (whole pill) + `wheel.bmp` skins, live reload. Tray menu: Show/Hide, Settings, Quit. Single exe total.
-- Portable config beside exes (`lmu-overlay-config.txt`). Single-instance. Auto-hide off-track (draw-nothing, window never moves).
+- Portable config beside the exe (`lmu-osd-config.txt`; pre-rename `lmu-overlay-config.txt` still loads and migrates). Single-instance. Auto-hide off-track (draw-nothing, window never moves).
 
 ## Next queue (priority order)
 

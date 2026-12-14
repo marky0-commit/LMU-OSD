@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
 
-// LMU telemetry overlay. Mapping layout (LMU 1.4.2 x64 SDK, cross-checked vs
+// LMU-OSD. Mapping layout (LMU 1.4.2 x64 SDK, cross-checked vs
 // kerb + lmu-shared-memory): LMU_Data = 324_820 B, telemetry @128_464, vehicle 1_888 B.
 use std::{
     collections::VecDeque,
@@ -16,12 +16,12 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Rounding, Stroke, Vec2, ViewportBuilder,
     ViewportCommand,
 };
-use lmu_telemetry_overlay::{load_config, save_config, Config, BASE_SIZE, SCALES};
+use lmu_osd::{load_config, save_config, Config, BASE_SIZE, SCALES};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM},
-        Graphics::Gdi::UpdateWindow,
+        Graphics::Gdi::{CreateBitmap, CreateDIBSection, DeleteObject, UpdateWindow, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS},
         System::{
             Memory::{
                 MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, MEMORY_MAPPED_VIEW_ADDRESS,
@@ -31,11 +31,11 @@ use windows_sys::{
         },
         UI::Shell::{Shell_NotifyIconW, NOTIFYICONDATAW, NIM_ADD, NIM_DELETE, NIF_ICON, NIF_MESSAGE, NIF_TIP},
         UI::WindowsAndMessaging::{
-            AppendMenuW, BringWindowToTop, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
+            AppendMenuW, BringWindowToTop, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
             GetWindowThreadProcessId, IsIconic, IsWindow, LoadIconW, PostMessageW, RegisterClassW, SetForegroundWindow,
             SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenuEx,
-            IDI_APPLICATION, GWL_EXSTYLE, HWND_TOPMOST, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+            IDI_APPLICATION, GWL_EXSTYLE, HICON, HWND_TOPMOST, ICONINFO, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
             SWP_NOMOVE, SWP_NOSIZE,
             SWP_NOZORDER, SW_RESTORE, SW_SHOWNA, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
             WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
@@ -55,6 +55,9 @@ const HISTORY: usize = 300; // ~5 s @ 60 Hz
 const WHEEL_PX: usize = 128;
 const WHEEL_RGBA: &[u8] = include_bytes!("../assets/wheel.rgba"); // grey bg keyed transparent
 const _: () = assert!(WHEEL_RGBA.len() == WHEEL_PX * WHEEL_PX * 4);
+const LOGO_PX: usize = 128;
+const LOGO_RGBA: &[u8] = include_bytes!("../assets/logo.rgba"); // white glyph on transparent, shape = alpha
+const _: () = assert!(LOGO_RGBA.len() == LOGO_PX * LOGO_PX * 4);
 const WHEEL_MAX: usize = 1024; // custom wheel.bmp reject above this (fallback = embedded)
 
 /// Files beside the exe (portable, like the config).
@@ -535,7 +538,7 @@ impl App {
             last_save: std::time::Instant::now(),
             hwnd: std::ptr::null_mut(),
             is_hidden: false,
-            cfg_mtime: std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok(),
+            cfg_mtime: std::fs::metadata(lmu_osd::config_path()).and_then(|m| m.modified()).ok(),
             wheel_mtime: std::fs::metadata(wheel_path()).and_then(|m| m.modified()).ok(),
             bg_mtime: std::fs::metadata(bg_path()).and_then(|m| m.modified()).ok(),
             topmost_at: std::time::Instant::now(),
@@ -560,7 +563,7 @@ impl App {
             bg_dim: st.bg_dim_pct,
             outline: st.outline,
         });
-        self.cfg_mtime = std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok();
+        self.cfg_mtime = std::fs::metadata(lmu_osd::config_path()).and_then(|m| m.modified()).ok();
     }
 
     /// Explicit quit from tray/settings: save, remove tray icon, exit immediately.
@@ -640,7 +643,7 @@ fn settings_hwnd() -> HWND {
         let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
         if n > 0 {
             let title = String::from_utf16_lossy(&buf[..n as usize]);
-            if title == "LMU Overlay Settings" {
+            if title == "LMU-OSD Settings" {
                 SETTINGS_HWND.store(hwnd as isize, Ordering::Relaxed);
                 return 0; // stop enumerating
             }
@@ -707,9 +710,57 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
+/// Tray icon from embedded logo pixels (box-downsampled 128->32, white glyph).
+/// Falls back to the generic app icon on any GDI failure. Handle leaked for process lifetime.
+fn logo_icon() -> HICON {
+    unsafe {
+        let mut px = vec![0u8; 32 * 32 * 4];
+        for y in 0..32 {
+            for x in 0..32 {
+                let mut a = 0u32;
+                for dy in 0..4 {
+                    for dx in 0..4 {
+                        a += LOGO_RGBA[((y * 4 + dy) * LOGO_PX + x * 4 + dx) * 4 + 3] as u32;
+                    }
+                }
+                let i = (y * 32 + x) * 4;
+                px[i] = 255;
+                px[i + 1] = 255;
+                px[i + 2] = 255;
+                px[i + 3] = (a / 16) as u8;
+            }
+        }
+        let mut bmi: BITMAPINFO = std::mem::zeroed();
+        bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biWidth = 32;
+        bmi.bmiHeader.biHeight = -32;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+        let dib = CreateDIBSection(std::ptr::null_mut(), &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+        if dib.is_null() || bits.is_null() {
+            return LoadIconW(std::ptr::null_mut(), IDI_APPLICATION);
+        }
+        std::ptr::copy_nonoverlapping(px.as_ptr(), bits as *mut u8, px.len());
+        let mask = CreateBitmap(32, 32, 1, 1, std::ptr::null());
+        let mut info: ICONINFO = std::mem::zeroed();
+        info.fIcon = 1;
+        info.hbmMask = mask;
+        info.hbmColor = dib;
+        let icon = CreateIconIndirect(&info);
+        DeleteObject(dib);
+        DeleteObject(mask);
+        if icon.is_null() {
+            LoadIconW(std::ptr::null_mut(), IDI_APPLICATION)
+        } else {
+            icon
+        }
+    }
+}
+
 fn create_tray_window() -> HWND {
     unsafe {
-        let class_name: Vec<u16> = "LMU_Tray_Wnd\0".encode_utf16().collect();
+        let class_name: Vec<u16> = "LMU_OSD_Wnd\0".encode_utf16().collect();
         let wc = WNDCLASSW {
             style: 0,
             lpfnWndProc: Some(tray_proc),
@@ -744,7 +795,7 @@ fn create_tray_window() -> HWND {
         // popup menu swallows clicks when its owner cannot take foreground
         ShowWindow(hwnd, SW_SHOWNA);
         let mut tip = [0u16; 128];
-        for (i, c) in "LMU Telemetry Overlay".encode_utf16().enumerate() {
+        for (i, c) in "LMU-OSD".encode_utf16().enumerate() {
             tip[i] = c;
         }
         let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
@@ -753,7 +804,7 @@ fn create_tray_window() -> HWND {
         nid.uID = 1;
         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         nid.uCallbackMessage = WM_USER + 100;
-        nid.hIcon = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION);
+        nid.hIcon = logo_icon();
         nid.szTip = tip;
         Shell_NotifyIconW(NIM_ADD, &nid);
         hwnd
@@ -853,7 +904,7 @@ impl eframe::App for App {
         // live-reload config (checked 1/s) and window opacity happen before the hide check
         if self.cfg_check.elapsed() > Duration::from_secs(1) {
             self.cfg_check = std::time::Instant::now();
-            let mt = std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok();
+            let mt = std::fs::metadata(lmu_osd::config_path()).and_then(|m| m.modified()).ok();
             if mt != self.cfg_mtime {
                 self.cfg_mtime = mt;
                 let c = load_config();
@@ -1194,7 +1245,7 @@ impl eframe::App for App {
                     .with_resizable(false)
                     .with_always_on_top() // above borderless LMU, like the overlay pill
                     .with_visible(self.show_settings)
-                    .with_title("LMU Overlay Settings"),
+                    .with_title("LMU-OSD Settings"),
                 move |sctx, _class| {
                     // invisible deferred viewport otherwise defaults to immediate repaint,
                     // which spins the root loop at vsync (CPU/GPU churn measured 2026-12-14)
@@ -1208,7 +1259,7 @@ impl eframe::App for App {
                         ui.spacing_mut().button_padding = egui::vec2(10.0, 4.0);
                         ui.spacing_mut().slider_width = 280.0;
                         let mut st = st_arc.lock().unwrap();
-                        ui.heading("LMU Overlay Settings");
+                        ui.heading("LMU-OSD Settings");
                         ui.separator();
                         ui.label(egui::RichText::new("Display").strong().size(16.5));
                         ui.horizontal(|ui| {
@@ -1300,7 +1351,7 @@ fn kill_other_instances() {
     use std::os::windows::process::CommandExt;
     let my_pid = std::process::id().to_string();
     let Ok(out) = std::process::Command::new("tasklist")
-        .args(["/FI", "IMAGENAME eq lmu-telemetry-overlay.exe", "/FO", "CSV", "/NH"])
+        .args(["/FI", "IMAGENAME eq lmu-osd.exe", "/FO", "CSV", "/NH"])
         .creation_flags(0x0800_0000)
         .output()
     else {
@@ -1335,7 +1386,7 @@ fn main() -> eframe::Result<()> {
         .with_always_on_top()
         .with_mouse_passthrough(cfg.locked)
         .with_resizable(false)
-        .with_title("LMU Telemetry");
+        .with_title("LMU-OSD");
     if let Some(pos) = cfg.pos {
         vb = vb.with_position([pos.x, pos.y]);
     }
@@ -1344,7 +1395,7 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
     eframe::run_native(
-        "LMU Telemetry",
+        "LMU-OSD",
         options,
         Box::new(move |cc| {
             // shortcut: feathering off cuts tessellation cost; edges slightly harder.
