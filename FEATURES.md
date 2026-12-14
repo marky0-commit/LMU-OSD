@@ -236,6 +236,12 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       of item 2's design — not a redo. Same perf guardrails (open-only draw,
       no new deps).
 - [ ] **8. (Optional) PNG/JPEG support** — only if exe stays under 5 MB budget.
+- [x] **9. Performance fix: settings-viewport repaint churn (owner-added last)** —
+      always-registered Settings viewport defaulted to immediate repaint,
+      spinning the root loop at vsync (owner saw ~5% CPU / 3% GPU).
+      Fix: `request_repaint_after(500ms)` in the settings callback.
+      *(Built 2026-12-14, TASKS §86: idle closed-Settings CPU 1.234s→0.016s
+      per 10s locally; owner Task Manager driving check pending.)*
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 

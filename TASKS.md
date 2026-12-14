@@ -505,6 +505,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Pre-created Settings: viewport now always registered with `with_visible(show_settings)` (hidden window exists from startup); `tray_proc` Settings branch `ShowWindow(SW_SHOWNOACTIVATE)` directly — appears with zero frames. Replaces reliance on deferred creation timing (observed 9.7 s stall in minimized-hide scenario before this step, instant after).
 - Verified: clippy clean, tests 4/4, release PASS 4.07 MB. Scenarios: (1) hidden+minimized → tray Settings visible+foreground immediately, pill un-minimized, tool bit cleared; (2) reopened Settings interactive — click landed on Opacity slider (74%, saved; test coords stale from §74 layout, not an app bug). CPU delta over test window ~0.3 s total. Owner LMU retest pending: menu (no taskbar btn) → track (btn+pill back) → tray Settings immediate.
 
+### 86. Perf fix: invisible Settings viewport drove continuous repaint (2026-12-14)
+- Owner reported ~5% CPU / 3% GPU after item 5. Measured locally (idle WAITING, pill visible): settings open 1.266 s CPU/10 s, closed 1.234 s/10 s — busy loop; pill auto-hidden 0.016 s/10 s (near zero). Exstyle churn ruled out by 1M-sample poll (bits stable).
+- Root cause: §85 always registers the Settings deferred viewport; an egui viewport's default repaint horizon is immediate, so eframe repaints root continuously at vsync regardless of our 500 ms heartbeat. Owner GPU % follows the extra frames (plus known DWM driving baseline).
+- Fix: `sctx.request_repaint_after(500ms)` at top of settings callback. Re-measured: open 0.156 s/10 s, closed 0.016 s/10 s (~0.16% of one core). No other cadence changes (root still governs 33 ms driving cap).
+- Regression: minimized+hidden tray-Settings scenario still instant/front. Owner Task Manager in-LMU CPU/GPU recheck pending (driving DWM ~2% GPU is the known floor from §54).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

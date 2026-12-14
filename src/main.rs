@@ -1190,6 +1190,9 @@ impl eframe::App for App {
                     .with_visible(self.show_settings)
                     .with_title("LMU Overlay Settings"),
                 move |sctx, _class| {
+                    // invisible deferred viewport otherwise defaults to immediate repaint,
+                    // which spins the root loop at vsync (CPU/GPU churn measured 2026-12-14)
+                    sctx.request_repaint_after(Duration::from_millis(500));
                     egui::CentralPanel::default().show(sctx, |ui| {
                         // settings-only typography/spacing: clone-on-write on this Ui, pill unaffected
                         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(15.5));
