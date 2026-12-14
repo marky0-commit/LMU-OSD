@@ -37,7 +37,7 @@ use windows_sys::{
             IDI_APPLICATION, GWL_EXSTYLE, HWND_TOPMOST, LWA_ALPHA, MF_STRING, SWP_FRAMECHANGED, SWP_NOACTIVATE,
             SWP_NOMOVE, SWP_NOSIZE,
             SWP_NOZORDER, SW_SHOWNA, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU,
-            WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
+            WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_POPUP, WNDCLASSW,
         },
     },
 };
@@ -506,6 +506,7 @@ struct App {
     cfg_mtime: Option<std::time::SystemTime>,
     wheel_mtime: Option<std::time::SystemTime>,
     bg_mtime: Option<std::time::SystemTime>,
+    topmost_at: std::time::Instant,
     cfg_check: std::time::Instant,
     applied_pct: u32,
     visible_until: std::time::Instant,
@@ -536,6 +537,7 @@ impl App {
             cfg_mtime: std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok(),
             wheel_mtime: std::fs::metadata(wheel_path()).and_then(|m| m.modified()).ok(),
             bg_mtime: std::fs::metadata(bg_path()).and_then(|m| m.modified()).ok(),
+            topmost_at: std::time::Instant::now(),
             cfg_check: std::time::Instant::now(),
             applied_pct: u32::MAX,
             visible_until: std::time::Instant::now() + Duration::from_secs(3),
@@ -899,11 +901,13 @@ impl eframe::App for App {
         // where per-pixel egui alpha gets discarded/premultiplied dark. Elements draw opaque underneath.
         // Alpha 0 while hidden: no stale/discarded-alpha frame can show as a black bar over the game.
         if !self.hwnd.is_null() {
-            // winit strips WS_EX_LAYERED every frame; re-assert before paint or LWA silently fails
+            // winit strips WS_EX_LAYERED every frame; re-assert before paint or LWA silently fails.
+            // WS_EX_TOPMOST reapplied here too (same strip risk) so the pill keeps its band.
             unsafe {
                 let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
-                if ex & WS_EX_LAYERED as isize == 0 {
-                    SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED as isize);
+                let want = (WS_EX_LAYERED | WS_EX_TOPMOST) as isize;
+                if ex & want != want {
+                    SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex | want);
                     SetWindowPos(self.hwnd, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
                     self.applied_pct = u32::MAX;
                 }
@@ -916,6 +920,13 @@ impl eframe::App for App {
             // On (re)show / session start, raise above the game instantly WITHOUT activating:
             // focus/keyboard stay in LMU (no alt-tab needed). One call per transition, not per frame.
             if !desired_hidden && (self.is_hidden || (connected && !prev_connected)) {
+                unsafe { SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+            }
+            // LMU may re-raise itself after our transition moment (track load finishes later):
+            // re-assert topmost throttled while visible so we win the last raise within ~250 ms.
+            // Skipped while settings is open so the pill never covers it. NOACTIVATE: focus stays LMU.
+            if !desired_hidden && !self.show_settings && self.topmost_at.elapsed() >= Duration::from_millis(250) {
+                self.topmost_at = std::time::Instant::now();
                 unsafe { SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
             }
         }

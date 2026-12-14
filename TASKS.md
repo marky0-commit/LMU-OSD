@@ -472,6 +472,10 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Owner-directed priority insertion: new item 4 "Stay on top over LMU (focused bugfix)" ahead of guide/controls (renumbered 5), organization (6), PNG/JPEG (7). Scope recorded: diagnose timing/band, escalate throttled periodic NOACTIVATE topmost re-assert while visible + WS_EX_TOPMOST reapply; verify 3× menu→track, focus stays LMU.
 - No code this turn; item 4 is the next focus on owner go.
 
+### 80. Item 4 built: periodic topmost re-assert while visible (2026-12-14)
+- Escalation over §78 transition-only fix (owner: still alt-tabbed): (1) existing exstyle re-assert now also reapplies `WS_EX_TOPMOST` alongside `WS_EX_LAYERED` when either is stripped; (2) throttled 250 ms `HWND_TOPMOST|SWP_NOACTIVATE` re-assert while visible (and settings closed, so pill never covers Settings) — wins LMU's later re-raise within ~250 ms. Transition call kept for instant same-frame raise. No activation/focus change; 4 calls/s visible, none hidden.
+- Verified: clippy clean, tests 4/4, release PASS 4.07 MB. Local check: pill exstyle has LAYERED+TOPMOST set; foreground stayed on the browser across re-assert samples (no focus theft). Owner LMU test pending: 3× menu→track, no alt-tab, steering keys immediate.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
