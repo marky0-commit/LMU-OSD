@@ -549,6 +549,13 @@ fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32) {
     p.text(pos, Align2::CENTER_CENTER, s, FontId::proportional(size), c);
 }
 
+/// Time-based trace x. `span` = elapsed width of the visible range, so the oldest
+/// visible sample maps exactly to the plot left edge (no unused canvas space).
+fn trace_x(t_latest: f32, t: f32, span: f32, plot: Rect) -> f32 {
+    let ago = (t_latest - t).max(0.0);
+    (plot.max.x - ago / span * plot.width()).clamp(plot.min.x, plot.max.x)
+}
+
 
 impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
@@ -727,26 +734,35 @@ impl eframe::App for App {
                     // time-based x from game elapsed: poll/frame jitter no longer warps trace speed
                     let t_latest = history.last().unwrap().t;
                     let window = 5.0f32;
+                    // visible range = newest 5 s, normalized to its own span so the oldest point
+                    // sits exactly on the left edge (fixed 5 s divisor left a gap when history spanned less)
+                    let first = history
+                        .partition_point(|s| t_latest - s.t > window)
+                        .min(history.len() - 2);
+                    let span = (t_latest - history[first].t).clamp(0.5, window);
                     // full width to canvas left/right edges; vertical inset only (half stroke) so extremes stay inside top/bottom borders
                     let plot = Rect::from_min_max(
                         Pos2::new(trace.min.x, trace.min.y + 1.5),
                         Pos2::new(trace.max.x, trace.max.y - 1.5),
                     );
                     let pt = |i: usize, v: f32| {
-                        let ago = (t_latest - history[i].t).max(0.0);
                         Pos2::new(
-                            (plot.max.x - ago / window * plot.width()).clamp(plot.min.x, plot.max.x),
+                            trace_x(t_latest, history[i].t, span, plot),
                             (plot.bottom() - v.clamp(0.0, 1.0) * plot.height()).clamp(plot.min.y, plot.max.y),
                         )
                     };
-                    // 3-point smoothing, draw-only: dampens single-sample flicker, bars/data untouched
+                    // 5-point binomial smoothing, draw-only: dampens sample noise, bars/data untouched
                     let last_smooth = history.len() - 1;
-                    let tv = |i: usize| {
-                        if i == 0 || i == last_smooth { history[i].throttle } else { (history[i - 1].throttle + 2.0 * history[i].throttle + history[i + 1].throttle) / 4.0 }
+                    let smooth = |i: usize, f: fn(&Sample) -> f32| {
+                        if i == 0 || i == last_smooth {
+                            return f(&history[i]);
+                        }
+                        let a = f(&history[i.saturating_sub(2)]);
+                        let e = f(&history[(i + 2).min(last_smooth)]);
+                        (a + 4.0 * f(&history[i - 1]) + 6.0 * f(&history[i]) + 4.0 * f(&history[i + 1]) + e) / 16.0
                     };
-                    let bv = |i: usize| {
-                        if i == 0 || i == last_smooth { history[i].brake } else { (history[i - 1].brake + 2.0 * history[i].brake + history[i + 1].brake) / 4.0 }
-                    };
+                    let tv = |i: usize| smooth(i, |s| s.throttle);
+                    let bv = |i: usize| smooth(i, |s| s.brake);
                     // Catmull-Rom curves through smoothed points: one polyline per series, ABS segments overdrawn yellow
                     let point = |i: usize, brake: bool| pt(i, if brake { bv(i) } else { tv(i) });
                     let subdiv = |a: usize, b: usize, brake: bool, out: &mut Vec<Pos2>| {
@@ -755,47 +771,28 @@ impl eframe::App for App {
                         let p2 = point(b, brake).to_vec2();
                         let p3 = point((b + 1).min(last_smooth), brake).to_vec2();
                         let pl = plot;
-                        for step in 1..=3 {
-                            let t = step as f32 / 3.0;
+                        for step in 1..=6 {
+                            let t = step as f32 / 6.0;
                             let t2 = t * t;
                             let t3 = t2 * t;
                             let q = 0.5 * (2.0 * p1 + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p3 + p1 * 3.0 - p0 - p2 * 3.0) * t3);
                             out.push(Pos2::new(q.x.clamp(pl.min.x, pl.max.x), q.y.clamp(pl.min.y, pl.max.y)));
                         }
                     };
-                    // no dt gap-break: lines always run continuously to the right edge (pause bridges over the gap)
-                    let valid_seg = |_a: usize, b: usize| t_latest - history[b].t <= window;
-                    let mut thr: Vec<Pos2> = Vec::new();
-                    let mut brk: Vec<Pos2> = Vec::new();
-                    for i in 1..history.len() {
-                        let (a, b) = (i - 1, i);
-                        if !valid_seg(a, b) {
-                            if thr.len() >= 2 {
-                                p.add(egui::epaint::Shape::line(std::mem::take(&mut thr), Stroke::new(2.5_f32, GREEN)));
-                            }
-                            if brk.len() >= 2 {
-                                p.add(egui::epaint::Shape::line(std::mem::take(&mut brk), Stroke::new(2.5_f32, RED)));
-                            }
-                            continue;
-                        }
-                        if thr.is_empty() {
-                            thr.push(point(a, false));
-                            brk.push(point(a, true));
-                        }
-                        subdiv(a, b, false, &mut thr);
-                        subdiv(a, b, true, &mut brk);
+                    let mut thr: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 6);
+                    let mut brk: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 6);
+                    thr.push(point(first, false));
+                    brk.push(point(first, true));
+                    for i in (first + 1)..history.len() {
+                        subdiv(i - 1, i, false, &mut thr);
+                        subdiv(i - 1, i, true, &mut brk);
                     }
-                    if thr.len() >= 2 {
-                        p.add(egui::epaint::Shape::line(thr, Stroke::new(2.5_f32, GREEN)));
-                    }
-                    if brk.len() >= 2 {
-                        p.add(egui::epaint::Shape::line(brk, Stroke::new(2.5_f32, RED)));
-                    }
-                    for i in 1..history.len() {
-                        let (a, b) = (i - 1, i);
-                        if history[b].abs_active && valid_seg(a, b) {
-                            let mut pts = vec![point(a, true)];
-                            subdiv(a, b, true, &mut pts);
+                    p.add(egui::epaint::Shape::line(thr, Stroke::new(2.5_f32, GREEN)));
+                    p.add(egui::epaint::Shape::line(brk, Stroke::new(2.5_f32, RED)));
+                    for (i, s) in history.iter().enumerate().skip(first + 1) {
+                        if s.abs_active {
+                            let mut pts = vec![point(i - 1, true)];
+                            subdiv(i - 1, i, true, &mut pts);
                             p.add(egui::epaint::Shape::line(pts, Stroke::new(2.5_f32, YELLOW)));
                         }
                     }
@@ -1010,4 +1007,35 @@ fn main() -> eframe::Result<()> {
             }, trx, tray_hwnd)))
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{trace_x, Sample};
+    use eframe::egui::{pos2, Rect};
+
+    #[test]
+    fn trace_x_fills_plot_edges() {
+        let plot = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 10.0));
+        // oldest visible sample -> left edge, newest -> right edge
+        assert_eq!(trace_x(10.0, 5.0, 5.0, plot), plot.min.x);
+        assert_eq!(trace_x(10.0, 10.0, 5.0, plot), plot.max.x);
+    }
+
+    #[test]
+    fn visible_range_starts_at_left_edge() {
+        // 300 samples @ 60 Hz span ~4.98 s: old fixed 5 s divisor left a gap on the left
+        let history: Vec<Sample> = (0..300)
+            .map(|i| Sample { t: i as f32 / 60.0, ..Default::default() })
+            .collect();
+        let t_latest = history.last().unwrap().t;
+        let window = 5.0f32;
+        let first = history
+            .partition_point(|s| t_latest - s.t > window)
+            .min(history.len() - 2);
+        let span = (t_latest - history[first].t).clamp(0.5, window);
+        let plot = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 10.0));
+        assert_eq!(trace_x(t_latest, history[first].t, span, plot), plot.min.x);
+        assert_eq!(trace_x(t_latest, t_latest, span, plot), plot.max.x);
+    }
 }

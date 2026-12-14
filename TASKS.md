@@ -322,6 +322,13 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Fix: single plot for both series — full canvas width (zero horizontal inset, traces touch left/right edges), vertical inset 1.5px only (extremes inside top/bottom borders, no overlap outside, no perceptible top/bottom space).
 - Build: clippy clean, release PASS; smoke screenshot clean; config restored.
 
+### 53. Trace spans full canvas width + smoother curves (2026-12-14)
+- Owner: driving trace left edge sat inside the canvas (garage looked full). Pixel check of screenshots: canvas x40..221, red line 44..220 → 4px left gap.
+- Cause: x divided by fixed 5 s window, but 300 samples @ 60 Hz span ~4.98 s → oldest sample landed inside the canvas.
+- Fix: visible range = newest 5 s (`partition_point`), x normalized to that range's own span → oldest visible sample maps exactly to canvas left edge, newest to right edge. Helper `trace_x` + 2 unit tests (edges, 300-sample span regression). Gap-break branches removed (all visible segments drawn as one polyline per series).
+- Smoothness: 3-point → 5-point binomial smoothing (1,4,6,4,1)/16, Catmull-Rom subdivisions 3 → 6. Bars/numbers/ABS logic untouched.
+- Build: clippy clean (all targets), `cargo test` 2/2 PASS, release PASS (4.23 MB < 5 MB); smoke screenshot composition unchanged; config restored, debug artifacts removed.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
