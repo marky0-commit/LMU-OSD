@@ -52,8 +52,15 @@ owner accepts the exe size, or if the PNG-only slice of `image` stays under ~300
 - Missing / unreadable / wrong size → keep today's solid colors. Never crash.
 - **Size limit:** decode only up to e.g. `2048×512`, anything larger → reject with
   fallback (a 1920×1080 RGBA image alone is 8 MB of RAM, which would blow the budget).
-- **Aspect:** pill is ~4.3:1. Use cover-crop (scale + UV offset computed once) so the
-  image never stretches or letterboxes.
+- **Aspect — never stretch (owner rule):** pill is ~4.3:1, most images won't match.
+  The image keeps its own width:height ratio, always — it is never squeezed or
+  stretched to the pill's shape. **Cover-crop:** scale proportionally until the pill
+  is fully covered, crop the overflow off-screen (a UV window over the texture, not
+  a pixel resize). Result: no distortion, no letterbox bands; the price is cropped
+  edges. Pill aspect is fixed (430×100 at every scale preset), so the crop is computed
+  once per image. An image smaller than the pill is upscaled proportionally (slightly
+  soft, never warped). Rejected alternative: contain/fit — keeps the whole image but
+  leaves empty bands over the pill color, which looks broken.
 - **Dim/contrast:** draw image, then one translucent black scrim (slider 0–90%,
   default ~60%) under the text and trace. Without it, white speed text and the thin
   trace lines get lost on bright photos.
@@ -87,6 +94,9 @@ No `bg=` line → today's exact look (default path must stay byte-identical).
 
 - No `bg.bmp` → pixel-identical to today.
 - Corrupt/oversized/huge file → falls back, no crash, no freeze.
+- **No distortion:** a 16:9 and a portrait test image both fill the pill with shapes
+  unsqueezed (a circle/logo in the test image stays round); overflow is cropped, not
+  squashed. Same at Small/Normal/Large.
 - Opacity slider, auto-hide, Show/Hide, click-through, drag, tray — all unchanged.
 - Reading the trace and the numbers is still easy over a photo at default dim.
 - Live reload works while driving (new texture next frame, no hitch).
@@ -100,7 +110,12 @@ No `bg=` line → today's exact look (default path must stay byte-identical).
 **Verdict: easy.** The wheel is already a texture (`assets/wheel.rgba`, 256×256 RGBA)
 mapped on a rotated quad; only the image source changes.
 
-- File `wheel.bmp` beside the exe, square (e.g. 256² or 512²). Non-square → center-crop.
+- File `wheel.bmp` beside the exe, any size — square preferred (256² or 512²).
+  **Never stretch (same owner rule):** a non-square image is center-cropped to a
+  1:1 square (UV window), so width:height is preserved — sides are cropped on a
+  landscape image, top/bottom on a portrait one. The wheel in the source image
+  should be centered, since the crop centers on the image middle. The cropped
+  square rotates as a rigid body, so rotation never distorts it either.
 - Transparency: 32-bit BMP alpha, or keep the existing grey-background keying.
 - Fallback: missing/corrupt → embedded wheel (today's).
 - Rotation math, size (`h/2 − 6`), and the red top marker stay exactly as they are.
@@ -118,7 +133,9 @@ Cost: shares the BMP loader from feature 1, ~10 extra lines. No measurable perf 
 ### Acceptance checks
 
 - No `wheel.bmp` → embedded wheel unchanged.
-- Non-square/odd image → still centered and rotates around its middle.
+- Non-square/odd image → center-cropped to square, still centered and rotates around
+  its middle; a circle in the test image stays round at every steering angle (never
+  stretched to fit the quad).
 - Transparent background shows the pill/background image, not a grey box.
 
 ---
@@ -135,3 +152,6 @@ Cost: shares the BMP loader from feature 1, ~10 extra lines. No measurable perf 
 - Which file format(s)? (BMP recommended first)
 - Default dim % over backgrounds (proposed 60%).
 - Keep bar tracks solid for contrast, or run the image behind them too?
+- Background crop: center cover-crop (proposed — fills pill, no bands, edges cropped)
+  vs fit-whole-image (nothing cropped, empty bands)? Both never stretch; cover is the
+  recommendation.

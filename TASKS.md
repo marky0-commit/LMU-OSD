@@ -373,6 +373,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Blocker to decide: file format vs the <5 MB exe budget (PNG/JPEG support costs ~0.6–0.9 MB; BMP ~30 KB).
 - README project structure lists `FEATURES.md`.
 
+### 60. No-distortion rule added to image spec (2026-12-14)
+- Owner requirement: custom background/wheel images must never stretch/squeeze when their size/ratio differs from the pill/quad.
+- `FEATURES.md` updated (no code): background = proportional scale + center cover-crop (UV window, overflow cropped off-screen, no letterbox bands, smaller images upscaled proportionally); wheel = center-crop to 1:1 square, rotates rigidly. Pill aspect is fixed at all scale presets, so crop computed once per image.
+- Rejected in spec: contain/fit for background (empty bands). Added no-distortion acceptance checks (16:9 + portrait test images, circle stays round) and an open decision bullet (cover-crop vs fit-whole).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
