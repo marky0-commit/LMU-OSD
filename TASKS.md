@@ -317,6 +317,11 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (3.61 MB, release profile `lto/c
 - Fix: plot = canvas shrunk 1.5px (≈half stroke) on all sides. Extremes sit just inside borders; horizontal coverage essentially full (no perceptible unused space vs 3px inset §48).
 - Build: release PASS; smoke screenshot clean; config restored.
 
+### 52. Horizontal full-bleed plot (offset idea rejected by owner) (2026-12-13)
+- Owner clarified: no throttle-over-brake offset trick; overlap at 0% is acceptable. Real issue was unused space at canvas left/right ends.
+- Fix: single plot for both series — full canvas width (zero horizontal inset, traces touch left/right edges), vertical inset 1.5px only (extremes inside top/bottom borders, no overlap outside, no perceptible top/bottom space).
+- Build: clippy clean, release PASS; smoke screenshot clean; config restored.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

@@ -727,8 +727,11 @@ impl eframe::App for App {
                     // time-based x from game elapsed: poll/frame jitter no longer warps trace speed
                     let t_latest = history.last().unwrap().t;
                     let window = 5.0f32;
-                    // traces use the entire canvas edges, inset by half stroke (1.5px) so extremes don't overlap borders
-                    let plot = trace.shrink(1.5);
+                    // full width to canvas left/right edges; vertical inset only (half stroke) so extremes stay inside top/bottom borders
+                    let plot = Rect::from_min_max(
+                        Pos2::new(trace.min.x, trace.min.y + 1.5),
+                        Pos2::new(trace.max.x, trace.max.y - 1.5),
+                    );
                     let pt = |i: usize, v: f32| {
                         let ago = (t_latest - history[i].t).max(0.0);
                         Pos2::new(
@@ -751,12 +754,13 @@ impl eframe::App for App {
                         let p1 = point(a, brake).to_vec2();
                         let p2 = point(b, brake).to_vec2();
                         let p3 = point((b + 1).min(last_smooth), brake).to_vec2();
+                        let pl = plot;
                         for step in 1..=3 {
                             let t = step as f32 / 3.0;
                             let t2 = t * t;
                             let t3 = t2 * t;
                             let q = 0.5 * (2.0 * p1 + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p3 + p1 * 3.0 - p0 - p2 * 3.0) * t3);
-                            out.push(Pos2::new(q.x.clamp(plot.min.x, plot.max.x), q.y.clamp(plot.min.y, plot.max.y)));
+                            out.push(Pos2::new(q.x.clamp(pl.min.x, pl.max.x), q.y.clamp(pl.min.y, pl.max.y)));
                         }
                     };
                     // no dt gap-break: lines always run continuously to the right edge (pause bridges over the gap)
