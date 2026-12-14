@@ -1,7 +1,7 @@
 # LMU-OSD — Task Log
 
 Project: ultra-lightweight Rust (`eframe`/`egui` + `windows-sys`) Windows overlay for Le Mans Ultimate (`LMU_Data` shared memory). No WebView.
-Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/codegen-units=1/strip`).
+Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1/strip`).
 
 ## Performance Target (must hit)
 - RAM: ~50 MB (Task Manager). Baseline seen: 52.9 MB ✓.
@@ -569,6 +569,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 ### 99. Item 8 checked by owner (2026-12-14, no code)
 - Owner confirmed rename + logo (incl. exe file icon) works perfectly: item 8 marked [x] in FEATURES.
 - Next: item 9 cleanup pass (last pre-release step), on owner build go.
+
+### 100. Item 9 built: cleanup pass (2026-12-14)
+- Audit: tracked files all purposeful (4 assets all used, hashes distinct); no TODO/FIXME/dead-code warnings (clippy -W all clean); no stale old-name refs in src/Cargo/README/PLAN except intentional legacy-config fallback.
+- Removed: duplicate stacked doc comment on `logo_icon` (pre-ICO text). Docs aligned: TASKS header exe → `lmu-osd.exe` 4.19 MB, FEATURES title/intro/guide "not built yet" → built wording, stale 4.23 MB figure, README status → pre-release + size ~4.2 MB.
+- `cargo fmt` evaluated and reverted: reformats 584 lines for zero behavior gain (churn); hand style kept. PRIORITIES.md untouched (its own lock — two stale "both exes" lines flagged for owner-directed edit later if desired).
+- Verified nothing breaks: clippy clean, tests 5/5, release PASS 4.19 MB; smoke screenshots settings (title-bar logo), tray hide→show, owner bg+wheel intact. Config restored, owner beside-exe files untouched.
 
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).

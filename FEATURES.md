@@ -1,15 +1,15 @@
-# FEATURES — requested, not built yet
+# FEATURES — custom images guide + work list
 
-Aesthetic requests from the owner. This file is the spec/feasibility note; nothing
-here is implemented. `PRIORITIES.md` still governs: no heavy deps, exe < 5 MB,
+Custom-image features are built (work-list items 1 + 3). This file is the
+user guide for customizing plus the remaining work list. `PRIORITIES.md` still governs: no heavy deps, exe < 5 MB,
 RAM ~50 MB, no behavior regressions.
 
 ---
 
 ## ⚠️ User guide — image requirements (read before customizing)
 
-> **Not built yet.** These are the rules custom images *must* follow when built.
-> Until then the overlay ignores `bg.bmp` / `wheel.bmp` completely.
+> **Built.** These are the rules custom images must follow. Files take effect
+> live (~1s) when dropped beside the exe; removing them restores the default look.
 
 ### Background image (`bg.bmp`)
 
@@ -78,7 +78,7 @@ Current fills that would be covered by the image:
 |---|---|---|---|---|
 | A. Raw RGBA beside exe | `.rgba` (headerless) | ~0 KB | tiny | same trick as `assets/wheel.rgba`; user must convert (irfanview/ffmpeg one-liner) |
 | B. BMP only | `.bmp` 24/32-bit | ~20–40 KB | small | Paint "Save as → 24-bit BMP" works; trivial parser, no dep |
-| C. Add `image` crate (png/jpg) | `.png`, `.jpg` | ~600–900 KB | medium | friendliest, but exe is 4.23 MB today — may cross the 5 MB budget |
+| C. Add `image` crate (png/jpg) | `.png`, `.jpg` | ~600–900 KB | medium | friendliest, but exe is ~4.2 MB today — may cross the 5 MB budget |
 | D. Embedded preset images | built in | +size per image | medium | no user files, grows exe, least flexible |
 
 Recommendation: **B first** (plus keep `.rgba` as a fallback). Ship C later only if the
@@ -255,6 +255,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       TASKS. Verify clippy clean, tests pass, release builds, full smoke
       (launch, settings, tray, hide/show, bg+wheel) — behavior identical,
       nothing breaks.
+      *(Built 2026-12-14, TASKS §100; owner check pending.)*
 
 ### Finish-all to v1.0.0 (owner-directed 2026-12-14)
 

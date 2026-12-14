@@ -711,8 +711,6 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
-/// Tray icon from embedded logo pixels (box-downsampled 128->32, white glyph).
-/// Falls back to the generic app icon on any GDI failure. Handle leaked for process lifetime.
 /// Tray icon from the embedded PNG-compressed ICO (Windows decodes/scales it).
 /// Falls back to the generic app icon on failure. Handle leaked for process lifetime.
 fn logo_icon() -> HICON {

@@ -6,7 +6,7 @@ Ultra-lightweight, standalone Windows desktop telemetry overlay for
 **Le Mans Ultimate** (`LMU_Data` shared memory), written in Rust with
 `eframe` (`egui`) + `windows-sys`. No WebView, no heavy dependencies.
 
-Status: **work in progress** — no releases yet.
+Status: **pre-release (v1.0.0 in preparation)**.
 
 ## Features
 
@@ -25,7 +25,7 @@ Status: **work in progress** — no releases yet.
   Optional background: drop a BMP named `bg.bmp` beside the exe (whole pill,
   top-cropped, never stretched; dim slider in Settings).
 - Release profile tuned (`lto`, `codegen-units = 1`, `strip`) — overlay
-  exe is ~4.0 MB. Near-zero CPU/GPU when idle; repaint only on new
+  exe is ~4.2 MB. Near-zero CPU/GPU when idle; repaint only on new
   telemetry samples, capped at 30fps while driving.
 
 ## Build
