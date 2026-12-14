@@ -30,10 +30,11 @@ use windows_sys::{
         UI::Shell::{Shell_NotifyIconW, NOTIFYICONDATAW, NIM_ADD, NIM_DELETE, NIF_ICON, NIF_MESSAGE, NIF_TIP},
         UI::WindowsAndMessaging::{
             AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-            GetCursorPos, GetWindowLongPtrW, IsWindow, LoadIconW, RegisterClassW, SetForegroundWindow,
-            SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, TrackPopupMenuEx, IDI_APPLICATION,
-            GWL_EXSTYLE, HWND_MESSAGE, LWA_ALPHA, MF_STRING, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-            WM_CONTEXTMENU, WM_LBUTTONUP, WM_RBUTTONUP, WM_USER, WS_EX_LAYERED, WNDCLASSW,
+            GetCursorPos, GetWindowLongPtrW, IsWindow, LoadIconW, PostMessageW, RegisterClassW,
+            SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
+            TrackPopupMenuEx, IDI_APPLICATION, GWL_EXSTYLE, LWA_ALPHA, MF_STRING, TPM_BOTTOMALIGN,
+            TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_CONTEXTMENU, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_USER,
+            WS_EX_LAYERED, WNDCLASSW,
         },
     },
 };
@@ -418,6 +419,14 @@ impl App {
         self.cfg_mtime = std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok();
     }
 
+    /// Explicit quit from tray/settings: save, remove tray icon, exit immediately.
+    /// (ViewportCommand::Close waited on another frame; tray clicks must always quit.)
+    fn quit(&mut self) -> ! {
+        self.save_cfg();
+        delete_tray_icon(self.tray_hwnd);
+        std::process::exit(0);
+    }
+
 }
 
 #[derive(Clone, Copy)]
@@ -467,6 +476,8 @@ unsafe extern "system" fn tray_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
                         std::ptr::null_mut(),
                     );
                     DestroyMenu(menu);
+                    // standard tray-menu pattern: return focus so the next click is not swallowed
+                    PostMessageW(hwnd, WM_NULL, 0, 0);
                     match cmd {
                         1001 => send(TrayEvent::OpenSettings),
                         1002 => send(TrayEvent::ToggleShow),
@@ -506,7 +517,7 @@ fn create_tray_window() -> HWND {
             0,
             0,
             0,
-            HWND_MESSAGE,
+            std::ptr::null_mut(), // hidden top-level (message-only windows can't take foreground for the popup menu)
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             std::ptr::null(),
@@ -594,7 +605,7 @@ impl eframe::App for App {
                         self.forced_hidden = true;
                     }
                 }
-                TrayEvent::Quit => ctx.send_viewport_cmd(ViewportCommand::Close),
+                TrayEvent::Quit => self.quit(),
             }
         }
         let cur_bits = latest.map(|s| s.elapsed_bits);
@@ -934,7 +945,7 @@ impl eframe::App for App {
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
             }
             if cur.quit_requested {
-                ctx.send_viewport_cmd(ViewportCommand::Close);
+                self.quit();
             }
         }
     }

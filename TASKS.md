@@ -342,6 +342,12 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - Gear+speed group shifted 0.006w left so 3-digit speeds keep ~1–5px clearance from the bigger wheel at all three scales.
 - Verified by screenshot: wheel spans pill height minus canvas margins; bars/trace/numbers unchanged. Build: clippy clean, tests 2/2, release PASS; config restored.
 
+### 56. Tray menu Quit fix (2026-12-14)
+- Bug: clicking tray menu items (notably Quit) did nothing. Cause: popup owner was a message-only window (`HWND_MESSAGE`), which Windows cannot make foreground — the classic tray quirk where the menu opens but clicks are swallowed.
+- Fix: tray window is now a hidden top-level window (same class/callback, never shown); added the standard `PostMessage(WM_NULL)` after `TrackPopupMenuEx` to return focus.
+- Quit hardened: tray + settings Quit now save config, delete the tray icon and `process::exit(0)` immediately (previously `ViewportCommand::Close` only closed on the next frame).
+- Verified end-to-end: automated tray menu open → Quit selected → process exited, config restored. Smoke: overlay renders as before; no extra visible window. Build: clippy clean, release PASS.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
