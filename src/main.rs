@@ -53,6 +53,77 @@ const HISTORY: usize = 300; // ~5 s @ 60 Hz
 const WHEEL_PX: usize = 256;
 const WHEEL_RGBA: &[u8] = include_bytes!("../assets/wheel.rgba"); // grey bg keyed transparent
 const _: () = assert!(WHEEL_RGBA.len() == WHEEL_PX * WHEEL_PX * 4);
+const WHEEL_MAX: usize = 1024; // custom wheel.bmp reject above this (fallback = embedded)
+
+/// Custom wheel lives beside the exe, like the portable config.
+fn wheel_path() -> std::path::PathBuf {
+    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+        return dir.join("wheel.bmp");
+    }
+    std::path::PathBuf::from("wheel.bmp")
+}
+
+fn embedded_wheel() -> egui::ColorImage {
+    egui::ColorImage::from_rgba_unmultiplied([WHEEL_PX, WHEEL_PX], WHEEL_RGBA)
+}
+
+fn load_wheel_bmp(path: &std::path::Path) -> Option<egui::ColorImage> {
+    let data = std::fs::read(path).ok()?;
+    let ([w, h], pixels) = parse_bmp_square(&data)?;
+    Some(egui::ColorImage::from_rgba_unmultiplied([w, h], &pixels))
+}
+
+/// Parse an uncompressed 24/32-bit BMP, center-crop to a square (never stretch).
+/// Returns ([side, side], RGBA pixels). None on anything unsupported/oversized.
+fn parse_bmp_square(d: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
+    let u16le = |o: usize| -> Option<u16> { Some(u16::from_le_bytes(d.get(o..o + 2)?.try_into().ok()?)) };
+    let u32le = |o: usize| -> Option<u32> { Some(u32::from_le_bytes(d.get(o..o + 4)?.try_into().ok()?)) };
+    let i32le = |o: usize| -> Option<i32> { Some(i32::from_le_bytes(d.get(o..o + 4)?.try_into().ok()?)) };
+    if d.len() < 54 || d.get(0..2)? != b"BM" {
+        return None;
+    }
+    let offset = u32le(10)? as usize;
+    if u32le(14)? < 40 || u32le(30)? != 0 {
+        return None; // need BITMAPINFOHEADER+, uncompressed (BI_RGB)
+    }
+    let (w_i, h_i) = (i32le(18)?, i32le(22)?);
+    let bpp = u16le(28)?;
+    if w_i <= 0 || h_i == 0 || (bpp != 24 && bpp != 32) {
+        return None;
+    }
+    let (w, h) = (w_i as usize, h_i.unsigned_abs() as usize);
+    if w > WHEEL_MAX || h > WHEEL_MAX {
+        return None;
+    }
+    let bpp_bytes = (bpp / 8) as usize;
+    let stride = (w * bpp as usize).div_ceil(32) * 4;
+    if offset.checked_add(stride.checked_mul(h)?)? > d.len() {
+        return None;
+    }
+    let side = w.min(h);
+    let (x0, y0) = ((w - side) / 2, (h - side) / 2);
+    let top_down = h_i < 0;
+    let mut out = vec![0u8; side * side * 4];
+    for oy in 0..side {
+        let iy = y0 + oy; // from top
+        let row = offset + (if top_down { iy } else { h - 1 - iy }) * stride;
+        for ox in 0..side {
+            let p = row + (x0 + ox) * bpp_bytes;
+            let i = (oy * side + ox) * 4;
+            out[i] = d[p + 2]; // R
+            out[i + 1] = d[p + 1]; // G
+            out[i + 2] = d[p]; // B
+            out[i + 3] = if bpp_bytes == 4 { d[p + 3] } else { 255 };
+        }
+    }
+    // some encoders leave the 4th byte 0 = unused; all-zero alpha means opaque, not invisible
+    if out.iter().skip(3).step_by(4).all(|&a| a == 0) {
+        for a in out.iter_mut().skip(3).step_by(4) {
+            *a = 255;
+        }
+    }
+    Some(([side, side], out))
+}
 
 /// Player vehicle: only the fields the overlay reads, with opaque padding for the rest.
 /// abs_active @746 = ABS actively modulating now; ABS assist setting is @756.
@@ -367,6 +438,7 @@ struct App {
     focus_settings: u8, // frames left to retry foreground on the settings window (0 = settled)
     forced_hidden: bool,
     cfg_mtime: Option<std::time::SystemTime>,
+    wheel_mtime: Option<std::time::SystemTime>,
     cfg_check: std::time::Instant,
     applied_pct: u32,
     visible_until: std::time::Instant,
@@ -394,6 +466,7 @@ impl App {
             hwnd: std::ptr::null_mut(),
             is_hidden: false,
             cfg_mtime: std::fs::metadata(lmu_telemetry_overlay::config_path()).and_then(|m| m.modified()).ok(),
+            wheel_mtime: std::fs::metadata(wheel_path()).and_then(|m| m.modified()).ok(),
             cfg_check: std::time::Instant::now(),
             applied_pct: u32::MAX,
             visible_until: std::time::Instant::now() + Duration::from_secs(3),
@@ -685,6 +758,13 @@ impl eframe::App for App {
                         ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(BASE_SIZE[0] * f, BASE_SIZE[1] * f)));
                     }
                 }
+            }
+            // live-reload custom wheel.bmp; missing/corrupt/oversized -> embedded wheel
+            let wmt = std::fs::metadata(wheel_path()).and_then(|m| m.modified()).ok();
+            if wmt != self.wheel_mtime {
+                self.wheel_mtime = wmt;
+                let img = load_wheel_bmp(&wheel_path()).unwrap_or_else(embedded_wheel);
+                self.wheel = ctx.load_texture("wheel", img, egui::TextureOptions::LINEAR);
             }
         }
         // Window-level opacity (LWA_ALPHA): DWM blends whole window even over fullscreen flip surfaces,
@@ -1064,7 +1144,7 @@ fn main() -> eframe::Result<()> {
         Box::new(move |cc| {
             // shortcut: feathering off cuts tessellation cost; edges slightly harder.
             cc.egui_ctx.tessellation_options_mut(|o| o.feathering = false);
-            let img = egui::ColorImage::from_rgba_unmultiplied([WHEEL_PX, WHEEL_PX], WHEEL_RGBA);
+            let img = load_wheel_bmp(&wheel_path()).unwrap_or_else(embedded_wheel);
             let wheel = cc.egui_ctx.load_texture("wheel", img, egui::TextureOptions::LINEAR);
             let s2 = shared.clone();
             let rctx = cc.egui_ctx.clone();
@@ -1083,7 +1163,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{trace_x, Sample};
+    use super::{parse_bmp_square, trace_x, Sample};
     use eframe::egui::{pos2, Rect};
 
     #[test]
@@ -1109,5 +1189,31 @@ mod tests {
         let plot = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 10.0));
         assert_eq!(trace_x(t_latest, history[first].t, span, plot), plot.min.x);
         assert_eq!(trace_x(t_latest, t_latest, span, plot), plot.max.x);
+    }
+
+    #[test]
+    fn bmp_wheel_center_crops_without_stretch() {
+        // synthetic 4x2 32bpp bottom-up BMP; center crop keeps columns B,C / F,G
+        let px = |r: u8, g: u8, b: u8, a: u8| [b, g, r, a]; // BMP byte order BGRA
+        let (a, b, c, d) = (px(1, 1, 1, 255), px(10, 20, 30, 255), px(40, 50, 60, 128), px(2, 2, 2, 255));
+        let (e, f, g, h) = (px(3, 3, 3, 255), px(70, 80, 90, 255), px(100, 110, 120, 255), px(4, 4, 4, 255));
+        let mut bmp = vec![0u8; 54];
+        bmp[0..2].copy_from_slice(b"BM");
+        bmp[10..14].copy_from_slice(&54u32.to_le_bytes());
+        bmp[14..18].copy_from_slice(&40u32.to_le_bytes());
+        bmp[18..22].copy_from_slice(&4i32.to_le_bytes());
+        bmp[22..26].copy_from_slice(&2i32.to_le_bytes()); // +h = bottom-up
+        bmp[26..28].copy_from_slice(&1u16.to_le_bytes());
+        bmp[28..30].copy_from_slice(&32u16.to_le_bytes());
+        for row in [e, f, g, h, a, b, c, d] {
+            bmp.extend_from_slice(&row);
+        }
+        let (size, out) = parse_bmp_square(&bmp).unwrap();
+        assert_eq!(size, [2, 2]);
+        assert_eq!(out, vec![10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 255, 100, 110, 120, 255]);
+        // garbage / oversized widths are rejected, never partially parsed
+        assert!(parse_bmp_square(b"not a bmp").is_none());
+        bmp[18..22].copy_from_slice(&2000i32.to_le_bytes());
+        assert!(parse_bmp_square(&bmp).is_none());
     }
 }

@@ -393,6 +393,13 @@ Exe: `target\release\lmu-telemetry-overlay.exe` (4.23 MB, release profile `lto/c
 - `FEATURES.md` "Suggested order" replaced with a checkbox work list in execution order: (1) wheel skin, (2) background image, (3) optional PNG/JPEG — each finished before next starts.
 - No code built. Owner will ask his pre-build question next; build still pending that.
 
+### 64. Feature 1 built: custom wheel image (2026-12-14)
+- Work-list item 1 only (background intentionally untouched, per one-at-a-time rule).
+- `wheel.bmp` beside exe: uncompressed 24/32-bit BMP parser, center-crop to square (UV-style crop, never stretch), max 1024×1024 rejected, all-zero alpha treated as opaque (some encoders leave byte unused). Missing/corrupt/oversized → embedded wheel.
+- Live reload in existing 1 s watcher: file add/swap/delete swaps texture next check, no restart.
+- Verified: clippy clean, tests 3/3 (new BMP crop test), release 4.24 MB. Live local test: embedded → cyan `wheel.bmp` appeared (round, transparent corners) → swapped magenta live → deleted file → embedded restored. Config restored, test `wheel.bmp` removed, `target/debug` removed.
+- Owner live test pending: steering rotation with a real custom wheel in LMU. Item 2 (background) not started until owner polishes/tests this.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

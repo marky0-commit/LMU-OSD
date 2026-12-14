@@ -17,7 +17,9 @@ Status: **work in progress** — no releases yet.
 - Built-in settings window + system-tray icon/menu (Show/Hide, Settings,
   Quit): size, locked/click-through, auto-hide off-track, opacity.
   Changes apply instantly. Single exe — no separate settings app.
-- Portable config: `lmu-overlay-config.txt` stored beside the exe.
+- Portable config: `lmu-overlay-config.txt` stored beside the exe. Optional
+  custom wheel image: drop a 32-bit BMP named `wheel.bmp` beside the exe
+  (square, centered — rules in `FEATURES.md`); embedded wheel is the default.
 - Release profile tuned (`lto`, `codegen-units = 1`, `strip`) — overlay
   exe is ~4.2 MB. Near-zero CPU/GPU when idle; repaint only on new
   telemetry samples, capped at 30fps while driving.

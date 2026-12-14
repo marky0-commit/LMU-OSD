@@ -187,6 +187,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
 
 - [ ] **1. Wheel skin** — custom `wheel.bmp` (32-bit alpha, center-crop square,
       live reload). Smallest slice; shares the BMP loader with item 2.
+      *(Built 2026-12-14; owner live test pending — do not start item 2 yet.)*
 - [ ] **2. Background image** — custom `bg.bmp`, BMP only first, pill-bg-only
       scope (canvas/bar tracks stay solid), center cover-crop + dim slider
       (default 60%), live reload.
