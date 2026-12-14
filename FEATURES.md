@@ -255,7 +255,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       TASKS. Verify clippy clean, tests pass, release builds, full smoke
       (launch, settings, tray, hide/show, bg+wheel) — behavior identical,
       nothing breaks.
-      *(Built 2026-12-14, TASKS §100; owner check pending.)*
+      *(Built 2026-12-14, TASKS §100. Owner then flagged stale build artifacts in target\release — purged + fresh-rebuilt §101; owner recheck pending.)*
 
 ### Finish-all to v1.0.0 (owner-directed 2026-12-14)
 

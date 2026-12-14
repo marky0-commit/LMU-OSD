@@ -576,6 +576,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - `cargo fmt` evaluated and reverted: reformats 584 lines for zero behavior gain (churn); hand style kept. PRIORITIES.md untouched (its own lock — two stale "both exes" lines flagged for owner-directed edit later if desired).
 - Verified nothing breaks: clippy clean, tests 5/5, release PASS 4.19 MB; smoke screenshots settings (title-bar logo), tray hide→show, owner bg+wheel intact. Config restored, owner beside-exe files untouched.
 
+### 101. Cleanup follow-up: purge stale target artifacts, fresh rebuild (2026-12-14)
+- Owner screenshot showed old-name artifacts in `target\release` (`lmu_telemetry_overlay.*`, `lmu_settings.*`, legacy config) from pre-rename builds.
+- Backed up owner's beside-exe files (`bg.bmp`, `wheel.bmp`, `lmu-osd-config.txt`), deleted entire `target/`, fresh `cargo build --release` (82 s), restored owner files. Legacy `lmu-overlay-config.txt` not restored (new config supersedes; code fallback remains for fresh installs).
+- Verified: zero files matching telemetry/settings old names anywhere under `target/`; release root now only current `lmu-osd` artifacts + cargo lock files + owner's 3 files (build/examples/incremental dirs are standard cargo folders that regenerate). Fresh exe launches with owner's settings intact (Small, dim 38%, autohide on in screenshot), icon embedded.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
