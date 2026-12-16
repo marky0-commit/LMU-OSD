@@ -285,17 +285,21 @@ loading (missing keys = defaults).
       top, bottom = canvas bottom), same width `0.18h`, same gap/position.
       Numbers shown: previous layout restored (bar top `0.18h`, numbers above).
       (b) **3-segment bar** (owner reference 2026-12-16, supersedes the white
-      ticks of §108): each bar = top cap (3px) + 1px show-through gap + main
-      body + 1px gap + bottom cap (3px); fixed px at all presets; gaps are
-      undrawn (pill/bg shows through). Top cap lights when pedal rounds to
+      ticks of §108): each bar = top cap (4px logical → 4px at 100%, 5px at
+      125% DPI) + 1 physical px show-through gap + main body + 1 physical px
+      gap + bottom cap (4px logical); edges snap to the physical pixel grid
+      so the gap is always 1 physical px at any DPI; caps leave 2–3px colored
+      fill inside the 1px segment border; gaps are undrawn (pill/bg shows
+      through). Top cap lights when pedal rounds to
       **100%** (raw ≥ 0.995); bottom cap lights when pedal **used ≥ 1%**
       (raw ≥ 0.005); body fills proportionally; unlit = track color; colors
       follow fill incl. ABS yellow. Caps present in both layouts (numbers ON =
       shorter bars, same style).
       *(Built 2026-12-16, TASKS §108 + §109 revision; gap 2px→1px §110;
-      physical-pixel snapping for the 1px gap at any DPI §111: `bar_layout()`,
-      `bar_parts()`, `bar_caps()` + tests; smoke-verified empty-state
-      3-segment look both layouts; owner live test pending.)*
+      physical-pixel snapping for the 1px gap at any DPI §111; cap 3px→4px
+      logical + gap fixed at exactly 1 physical px §113: `bar_layout()`,
+      `bar_parts()`, `bar_caps()` + tests; smoke-verified 3-segment look both
+      layouts; owner live test pending.)*
 - [ ] **12. Panel borders** (owner asked 2026-12-16, surveyed) — thin outline
       around the **graph canvas** and around **each segment** of the
       throttle/brake bars (caps + body each boxed; gaps stay clean). Color

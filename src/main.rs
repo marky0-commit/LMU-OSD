@@ -826,17 +826,16 @@ fn bar_layout(rect: Rect, trace: Rect, show_pct: bool) -> (f32, f32) {
     }
 }
 
-const BAR_CAP_H: f32 = 3.0;
-const BAR_CAP_GAP: f32 = 1.0;
+const BAR_CAP_H: f32 = 4.0;
 
 /// Three stacked segments (top cap, main body, bottom cap) with show-through gaps between them.
-/// Edges snap to physical pixels so the 1px gap renders as exactly 1 physical row at any DPI
-/// (1 logical px = 1.25 physical at 125% straddled two rows and made the top gap look 2px).
+/// Edges snap to physical pixels so the gap is exactly 1 physical row at any DPI; cap 4px logical
+/// (= 5 physical at 125%) leaves 2-3px of fill inside the 1px segment border.
 fn bar_parts(bar_top: f32, bar_h: f32, ppp: f32) -> [(f32, f32); 3] {
     let top_px = (bar_top * ppp).round();
     let bot_px = ((bar_top + bar_h) * ppp).round();
     let cap_px = (BAR_CAP_H * ppp).round().max(1.0);
-    let gap_px = (BAR_CAP_GAP * ppp).round().max(1.0);
+    let gap_px = 1.0;
     let body_px = (bot_px - top_px - 2.0 * (cap_px + gap_px)).max(0.0);
     let inv = 1.0 / ppp;
     [
@@ -1594,11 +1593,11 @@ mod tests {
 
     #[test]
     fn bar_parts_three_segments_with_1px_gaps() {
-        // 100% DPI: 3px cap, 1px gap, body, 1px gap, 3px cap; total = bar_h
+        // 100% DPI: 4px cap, 1px gap, body, 1px gap, 4px cap; total = bar_h
         let parts = bar_parts(10.0, 73.0, 1.0);
-        assert_eq!(parts[0], (10.0, 3.0));
-        assert_eq!(parts[1], (14.0, 65.0));
-        assert_eq!(parts[2], (80.0, 3.0));
+        assert_eq!(parts[0], (10.0, 4.0));
+        assert_eq!(parts[1], (15.0, 63.0));
+        assert_eq!(parts[2], (79.0, 4.0));
         // gaps between segments are exactly 1px
         assert!((parts[1].0 - (parts[0].0 + parts[0].1) - 1.0).abs() < 1e-4);
         assert!((parts[2].0 - (parts[1].0 + parts[1].1) - 1.0).abs() < 1e-4);
@@ -1606,25 +1605,26 @@ mod tests {
     }
 
     #[test]
-    fn bar_parts_snap_to_physical_pixels_at_125_dpi() {
-        // 125%: 6..94 logical = 7.5..117.5 physical -> snapped edges, symmetric 1-physical-px gaps
-        let ppp = 1.25;
-        let parts = bar_parts(6.0, 88.0, ppp);
-        let top_px = (parts[0].0 * ppp).round();
-        let top_cap_px = (parts[0].1 * ppp).round();
-        let body_px = (parts[1].0 * ppp).round();
-        let body_h_px = (parts[1].1 * ppp).round();
-        let bot_px = (parts[2].0 * ppp).round();
-        let bot_cap_px = (parts[2].1 * ppp).round();
-        // every edge is an integer physical pixel
-        for v in [parts[0].0, parts[0].1, parts[1].0, parts[1].1, parts[2].0, parts[2].1] {
-            assert!((v * ppp - (v * ppp).round()).abs() < 1e-4, "edge {v} not pixel-snapped");
+    fn bar_parts_snap_to_physical_pixels_at_any_dpi() {
+        // 100/125/150/200%: snapped edges, cap = round(4*ppp), gap exactly 1 physical px top + bottom
+        for ppp in [1.0_f32, 1.25, 1.5, 2.0] {
+            let parts = bar_parts(6.0, 88.0, ppp);
+            let top_px = (parts[0].0 * ppp).round();
+            let top_cap_px = (parts[0].1 * ppp).round();
+            let body_px = (parts[1].0 * ppp).round();
+            let body_h_px = (parts[1].1 * ppp).round();
+            let bot_px = (parts[2].0 * ppp).round();
+            let bot_cap_px = (parts[2].1 * ppp).round();
+            // every edge is an integer physical pixel
+            for v in [parts[0].0, parts[0].1, parts[1].0, parts[1].1, parts[2].0, parts[2].1] {
+                assert!((v * ppp - (v * ppp).round()).abs() < 1e-4, "edge {v} not pixel-snapped at {ppp}");
+            }
+            // top gap == bottom gap == exactly 1 physical pixel
+            assert_eq!(body_px - (top_px + top_cap_px), 1.0, "top gap at {ppp}");
+            assert_eq!(bot_px - (body_px + body_h_px), 1.0, "bottom gap at {ppp}");
+            assert_eq!(top_cap_px, (4.0 * ppp).round(), "cap at {ppp}");
+            assert_eq!(bot_cap_px, top_cap_px, "bottom cap at {ppp}");
         }
-        // top gap == bottom gap == exactly 1 physical pixel
-        assert_eq!(body_px - (top_px + top_cap_px), 1.0);
-        assert_eq!(bot_px - (body_px + body_h_px), 1.0);
-        assert_eq!(top_cap_px, 4.0); // round(3 * 1.25)
-        assert_eq!(bot_cap_px, 4.0);
     }
 
     #[test]

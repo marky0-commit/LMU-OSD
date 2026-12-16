@@ -633,6 +633,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Draw: `border_rects(r, ppp)` = 4 strips of 1 physical px, edges snapped outward to device pixel grid (floor min, ceil max, thickness = 1/ppp) so fractional edges stay crisp at 100/125/150% DPI and cover fill slivers; `draw_border()` fills them with `Color32::from_black_alpha(128)` (~50% black). Applied to trace canvas (drawn after trace/text) and to each bar segment (top cap, body, bottom cap) in both layouts; gaps stay undrawn.
 - Verified: clippy clean, tests 10/10 (new `border_strips_are_one_physical_pixel_snapped`), release PASS 4.19 MB; smoke at 125% DPI isolated probe: on/off diff confirms 1-physical-row/col borders (trace over track 44→22, over pill 17→8; bar red 231→115) with gaps untouched, live reload `borders=0` works, old 9-line config saved `borders=1`. Owner live test pending.
 
+### 113. Item 11 polish: cap 3px→4px logical, gap fixed 1 physical px (2026-12-16)
+- Owner's screenshot (downscaled 0.8× thumbnail of 125% render) made gaps look uneven; native probe proved symmetric 1-physical-px gaps but showed the 1px segment border left only 1px colored fill inside a 3px cap at 100% DPI. Owner picked option 3 (cap 4–5px, keep 1px gap).
+- Code: `BAR_CAP_H` 3.0→4.0; removed `BAR_CAP_GAP` const, `gap_px = 1.0` (exactly 1 physical px at every DPI, including 150% where round(1×1.5) was 2). Tests updated: `bar_parts_three_segments_with_1px_gaps` (4px cap / 63px body at 73px bar), `bar_parts_snap_to_physical_pixels_at_any_dpi` (loops 100/125/150/200%: snapped edges, cap round(4×ppp), gaps exactly 1 physical px).
+- Verified: clippy clean, tests 10/10, release PASS 4.19 MB; live probe at 125% with borders on: top cap rows = border, 3px fill, border (5 physical px), gap 1 row bg, body; bottom symmetric (border, 1 row gap, border, 3px fill, border). Owner live test pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
