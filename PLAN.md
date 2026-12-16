@@ -8,10 +8,15 @@ Status: **v2.0.0 native Win32 + Direct2D rewrite complete and verified live in L
 - Verified live in LMU (16 cores): **0.05–1.07% CPU** (avg 0.51%), **0.69–0.85% GPU** (<1% target hit; avg 0.77%), **35.5–36.1 MB WS / 67–68.5 MB private** (was 113 / 222 MB), auto-hidden **0.00% CPU**.
 - Full feature + config parity: trace (time-based, smoothed, batched ABS yellow), 3-segment pixel-snapped brake/throttle bars (optional `%`, 1-physical-px panel borders), gear + speed + RPM shift indicator, rotated wheel, custom `bg.bmp`/`wheel.bmp` (load-time downscaled, live reload), `LWA_ALPHA` opacity/hide (skipped at 100% visible), `WS_EX_TOOLWINDOW` off-track hide, `Win+D` restore, `WS_EX_NOACTIVATE` (no focus theft), tray icon/menu, native Win32 Settings window (zero GPU context).
 
-## Next
+## Next (post-v2.0.0 queue — planned 2026-12-16, one item at a time, zero perf regression)
 
 - v2.0.0 released 2026-12-16 (`https://github.com/marky0-commit/LMU-OSD/releases/tag/v2.0.0`).
-- Deferred past v2.0: ABS/TC labels, trace source toggle (only if owner approves later).
+1. **Fix steering wheel sync** (FEATURES item 19, built 2026-12-16 §122, owner test pending) — raw `unfiltered_steering` (@404) + auto per-car `mPhysicalSteeringWheelRange` (@692, `180–1080°`) with `steer_deg` fallback (`540°`, Settings slider).
+2. **Speed unit toggle (`km/h` ↔ `mph`)** (FEATURES item 20) — `mph=0/1` (default `0`), Settings checkbox, 1 multiply + cached label.
+3. **Filtered vs unfiltered trace toggle** (FEATURES item 21) — `filtered=0/1` (default `0`), reads existing `Vehicle` @420/@428, shows TC/ABS-applied vs raw pedals.
+4. **FFB clip dot** (FEATURES item 22) — reads existing `Vehicle` @452 (`steering_shaft_torque`), tiny red dot near wheel on clip.
+5. **Settings polish** (FEATURES item 23) — Win32 dark mode + "Reset position" button (Settings-only, zero driving cost).
+- Deferred: TC/ABS badges, clutch bar (only if owner asks later).
 
 ## Known limits (accepted)
 

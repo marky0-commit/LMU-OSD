@@ -49,6 +49,8 @@ const ID_BORDERS: i32 = 210;
 const ID_LOCKED: i32 = 211;
 const ID_AUTOHIDE: i32 = 212;
 const ID_QUIT: i32 = 213;
+const ID_STEER_LBL: i32 = 214;
+const ID_STEER_SLD: i32 = 215;
 
 struct SettingsState {
     pill_hwnd: HWND,
@@ -123,6 +125,7 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
             let src = HWND(lparam.0 as *mut _);
             let op_h = GetDlgItem(hwnd, ID_OPACITY_SLD).unwrap_or_default();
             let bg_h = GetDlgItem(hwnd, ID_BGDIM_SLD).unwrap_or_default();
+            let st_h = GetDlgItem(hwnd, ID_STEER_SLD).unwrap_or_default();
             if src == op_h {
                 let v = (SendMessageW(op_h, TBM_GETPOS, WPARAM(0), LPARAM(0)).0 as u32).clamp(30, 100);
                 st.cfg.lock().unwrap().opacity = v;
@@ -136,6 +139,14 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
                 st.cfg.lock().unwrap().bg_dim = v;
                 if let Ok(lbl) = GetDlgItem(hwnd, ID_BGDIM_LBL) {
                     let t = wide(&format!("Background dim: {v}%"));
+                    let _ = SetWindowTextW(lbl, PCWSTR(t.as_ptr()));
+                }
+                let _ = PostMessageW(st.pill_hwnd, WM_SETTINGS_CHANGED, WPARAM(0), LPARAM(0));
+            } else if src == st_h {
+                let v = (SendMessageW(st_h, TBM_GETPOS, WPARAM(0), LPARAM(0)).0 as u32).clamp(180, 900);
+                st.cfg.lock().unwrap().steer_deg = v;
+                if let Ok(lbl) = GetDlgItem(hwnd, ID_STEER_LBL) {
+                    let t = wide(&format!("Steering lock fallback: {v}°"));
                     let _ = SetWindowTextW(lbl, PCWSTR(t.as_ptr()));
                 }
                 let _ = PostMessageW(st.pill_hwnd, WM_SETTINGS_CHANGED, WPARAM(0), LPARAM(0));
@@ -191,7 +202,7 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
         let dpi = GetDpiForWindow(hwnd).max(96);
         let s = |v: i32| -> i32 { (v * dpi as i32 + 48) / 96 };
 
-        let mut wr = RECT { left: 0, top: 0, right: s(370), bottom: s(435) };
+        let mut wr = RECT { left: 0, top: 0, right: s(370), bottom: s(490) };
         let _ = AdjustWindowRectExForDpi(&mut wr, style, false, WS_EX_TOPMOST, dpi);
         let _ = windows::Win32::UI::WindowsAndMessaging::SetWindowPos(
             hwnd,
@@ -250,6 +261,11 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
         add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_BGDIM_SLD, font_body);
         y += 32;
 
+        add(w!("STATIC"), "Steering lock fallback: 540°", 0, 16, y, 330, 18, ID_STEER_LBL, font_body);
+        y += 20;
+        add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_STEER_SLD, font_body);
+        y += 32;
+
         add(w!("BUTTON"), "Text outline (over background)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_OUTLINE, font_body);
         y += 24;
         add(w!("BUTTON"), "Show pedal %", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_SHOW_PCT, font_body);
@@ -286,6 +302,9 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
         }
         if let Ok(bg_h) = GetDlgItem(hwnd, ID_BGDIM_SLD) {
             SendMessageW(bg_h, TBM_SETRANGE, WPARAM(1), LPARAM(90isize << 16));
+        }
+        if let Ok(st_h) = GetDlgItem(hwnd, ID_STEER_SLD) {
+            SendMessageW(st_h, TBM_SETRANGE, WPARAM(1), LPARAM((900isize << 16) | 180));
         }
 
         let snapshot = *cfg.lock().unwrap();
@@ -324,6 +343,13 @@ pub fn sync_controls(hwnd: HWND, cfg: &Config) {
         }
         if let Ok(h) = GetDlgItem(hwnd, ID_BGDIM_LBL) {
             let t = wide(&format!("Background dim: {}%", cfg.bg_dim));
+            let _ = SetWindowTextW(h, PCWSTR(t.as_ptr()));
+        }
+        if let Ok(h) = GetDlgItem(hwnd, ID_STEER_SLD) {
+            SendMessageW(h, TBM_SETPOS, WPARAM(1), LPARAM(cfg.steer_deg as isize));
+        }
+        if let Ok(h) = GetDlgItem(hwnd, ID_STEER_LBL) {
+            let t = wide(&format!("Steering lock fallback: {}°", cfg.steer_deg));
             let _ = SetWindowTextW(h, PCWSTR(t.as_ptr()));
         }
     }

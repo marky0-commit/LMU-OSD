@@ -673,6 +673,21 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Owner approved release. Tagged `v2.0.0` on `7b62afb`, pushed tag, created GitHub release with `target\release\lmu-osd.exe` (492 KB) attached: https://github.com/marky0-commit/LMU-OSD/releases/tag/v2.0.0.
 - Updated `README.md` / `PLAN.md` status to released.
 
+### 120. Post-v2.0.0 feature queue planned (2026-12-16, no code)
+- Owner selected 4 zero-perf-cost features: (19) `km/h` ↔ `mph` toggle, (20) filtered vs unfiltered trace toggle, (21) FFB clip dot, (22) Settings polish (Win32 dark mode + Reset position).
+- Recorded in `FEATURES.md` (items 19–22) and `PLAN.md` Next queue, enforcing one-feature-at-a-time order and zero perf regression vs v2.0.0 baseline (<1% GPU, ~0.5% avg CPU, ~36 MB WS). No code written.
+
+### 121. Steering wheel sync bugfix planned first in queue (2026-12-16, no code)
+- Owner live test: full physical turn only rotates OSD wheel ~half turn.
+- Root cause confirmed: (a) reads `filtered_steering` (@436) instead of raw `unfiltered_steering` (@404); (b) hardcoded `cur.steering * 2.2` rad = 252° lock-to-lock (~half of GT3 480°–540°). Fix = raw `@404` + auto per-car `mPhysicalSteeringWheelRange` (`180–1080°` sanity check) with `steer_deg` fallback (default `540°`, `180..=900°` Settings slider) when LMU reports `0.0`.
+- Updated item 19 in `FEATURES.md` and `PLAN.md`. Zero perf impact. No code written.
+
+### 122. Item 19 built: steering wheel sync fix (2026-12-16)
+- `src/telemetry.rs`: exposed `unfiltered_steering` (`f64` @404) and `physical_steering_range` (`f32` @692, `mPhysicalSteeringWheelRange`) with compile-time offset asserts; switched `Sample.steering` from `filtered_steering` to raw `unfiltered_steering`; added `sane_steer_range` (`180..=1080`), `effective_steer_range`, `steering_rad`, and unit test `steering_range_auto_and_fallback_math`.
+- `src/lib.rs`, `src/main.rs`, `src/settings.rs`: added `steer_deg` config key (default `540`, `180..=900`, old configs default `540`) + "Steering lock fallback" slider in Settings Display + live config reload.
+- `src/render.rs`: replaced hardcoded `cur.steering * 2.2` with `steering_rad(cur.steering, effective_steer_range(cur.steer_range_deg, cfg.steer_deg))`.
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 17/17 pass, `cargo build --release` PASS (494 KB); isolated smoke verified Settings fits cleanly (481×660 at 125% DPI). Owner live LMU steering check pending before item 20.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

@@ -12,6 +12,7 @@ pub struct Config {
     pub outline: bool,
     pub show_pct: bool,
     pub borders: bool,
+    pub steer_deg: u32,
 }
 
 impl Default for Config {
@@ -26,6 +27,7 @@ impl Default for Config {
             outline: true,
             show_pct: false,
             borders: true,
+            steer_deg: 540,
         }
     }
 }
@@ -65,6 +67,7 @@ pub fn load_config() -> Config {
                 "outline" => cfg.outline = v == "1",
                 "show_pct" => cfg.show_pct = v == "1",
                 "borders" => cfg.borders = v == "1",
+                "steer_deg" => if let Ok(d) = v.parse::<u32>() { cfg.steer_deg = d.clamp(180, 900); },
                 _ => {}
             }
         }
@@ -81,8 +84,8 @@ pub fn save_config(cfg: &Config) {
     let _ = std::fs::write(
         path,
         format!(
-            "x={}\ny={}\nlocked={}\nscale={}\nautohide={}\nopacity={}\nbg_dim={}\noutline={}\nshow_pct={}\nborders={}\n",
-            p[0], p[1], cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8, cfg.borders as u8
+            "x={}\ny={}\nlocked={}\nscale={}\nautohide={}\nopacity={}\nbg_dim={}\noutline={}\nshow_pct={}\nborders={}\nsteer_deg={}\n",
+            p[0], p[1], cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8, cfg.borders as u8, cfg.steer_deg
         ),
     );
 }

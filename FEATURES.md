@@ -355,6 +355,61 @@ Full blueprint in `REWRITE_PLAN.md`. One phase at a time on branch `v2-d2d`;
       unused `assets/logo.rgba` removed, version bumped `2.0.0`, merged to
       `main` and pushed.
 
+### Post-v2.0.0 queue (owner-picked 2026-12-16, no code yet)
+
+Strict zero-perf-regression rule: must keep v2.0.0 live LMU numbers (<1% GPU,
+~0.5% avg CPU, 0.00% hidden CPU, ~36 MB WS, ~500 KB exe). No new threads,
+timers, textures, or heavy deps. Order 19 → 20 → 21 → 22 → 23, **one item at a
+time** (owner live test between each). Existing `lmu-osd-config.txt` loads
+with missing keys defaulted.
+
+- [x] **19. Fix steering wheel sync (focused bugfix, owner-reported priority)** —
+      Confirmed root cause (owner live test: full turn only showed ~half turn):
+      (a) reads `filtered_steering` (`@436`, game speed-sensitivity/rate-limited)
+      instead of raw `unfiltered_steering` (`@404`, currently in `_unused4`);
+      (b) hardcoded rotation `cur.steering * 2.2` rad (~126°/side = 252°
+      lock-to-lock), roughly half of a real LMU car's ~360°–540° lock.
+      Locked fix (auto per-car + fallback, same pattern as max RPM):
+      - Expose `unfiltered_steering` (`f64` @404) + `physical_steering_range`
+        (`mPhysicalSteeringWheelRange` @692, compile-time asserted).
+      - Auto per-car range: use `mPhysicalSteeringWheelRange` when finite and
+        plausible (`180°–1080°`), so each car automatically matches its own
+        lock/stops.
+      - Fallback: when LMU reports `0.0` (known LMU quirk on some LMGT3 cars),
+        fall back to `steer_deg` config key (default `540°`, `180..=900°`
+        slider in Settings Display).
+      - Angle math: `rot = steering * (effective_range * 0.5).to_radians()` +
+        unit tests (`sane_steer_range`, `effective_steer_range`, `steering_rad`).
+      **Perf impact:** zero (same 1,888 B read, same single `SetTransform` +
+      `DrawBitmap`). *(Built 2026-12-16, TASKS §122; owner live LMU test pending.)*
+- [ ] **20. Speed unit toggle (`km/h` ↔ `mph`)** —
+      New config key `mph=0/1` (default `0` = `km/h`), Settings checkbox
+      **"Speed in mph"** in Display. Converts displayed speed (`kph * 0.621371`)
+      and swaps unit label `"km/h"` ↔ `"mph"` (cached in DirectWrite layout
+      cache). **Perf impact:** zero (1 multiply per frame, same draw calls).
+- [ ] **21. Filtered vs unfiltered trace toggle** —
+      Expose `filtered_throttle` (`f64` @420) and `filtered_brake` (`f64` @428)
+      from existing `Vehicle` padding (`_unused5`, compile-asserted offsets).
+      New config key `filtered=0/1` (default `0` = unfiltered driver input),
+      Settings checkbox **"Filtered trace (TC/ABS)"** in Display. Switches
+      trace/bar source between raw driver pedals and TC/ABS-applied pedals.
+      **Perf impact:** zero (same 1,888 B struct copy, same trace draw path).
+- [ ] **22. FFB clip indicator dot** —
+      Expose `steering_shaft_torque` (`f64` @452, compile-asserted) from
+      existing `Vehicle` padding (`_unused6a`). Small red dot beside the
+      steering wheel when `|torque|` clips near/above saturation threshold
+      (e.g. `≥ 98%` of car/peak torque or fixed threshold — finalize exact
+      threshold before build). Optional toggle `ffb_clip=0/1` (default `1`) if
+      wanted. **Perf impact:** zero (one tiny `FillEllipse`/`FillRectangle`
+      only while clipping; no extra bars or buffers).
+- [ ] **23. Settings polish (dark mode + Reset position)** —
+      (a) Dark mode on the native Win32 Settings window
+      (`DwmSetWindowAttribute` `DWMWA_USE_IMMERSIVE_DARK_MODE` + dark brush/
+      light text on controls);
+      (b) **"Reset position"** button in Behavior/App to snap pill back to
+      default visible spot (e.g. bottom-center or `(100, 100)`) and save.
+      **Perf impact:** zero while driving (Settings-only, closed during play).
+
 ### Settings integration — possible? (owner asked 2026-12-14)
 
 Yes. Settings already hosts sliders/checkboxes, so:

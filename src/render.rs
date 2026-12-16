@@ -31,7 +31,7 @@ use crate::{
         bar_caps, bar_layout, bar_parts, border_rects, gear_color, trace_steps, trace_x, RectF, Rgba,
         DIM_C, GREEN, PILL_C, RED, SUB_C, TRACK_C, WHITE, YELLOW,
     },
-    telemetry::{effective_max_rpm, shift_fill, Sample},
+    telemetry::{effective_max_rpm, effective_steer_range, shift_fill, steering_rad, Sample},
 };
 
 const IDENTITY: Matrix3x2 = Matrix3x2 { M11: 1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: 0.0, M32: 0.0 };
@@ -518,7 +518,8 @@ impl Renderer {
                 let wr = h * 0.5 - 6.0;
                 let dst = D2D_RECT_F { left: wc_x - wr, top: cy - wr, right: wc_x + wr, bottom: cy + wr };
                 rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-                rt.SetTransform(&rot_matrix(wc_x, cy, cur.steering * 2.2));
+                let range_deg = effective_steer_range(cur.steer_range_deg, cfg.steer_deg);
+                rt.SetTransform(&rot_matrix(wc_x, cy, steering_rad(cur.steering, range_deg)));
                 rt.DrawBitmap(wheel, Some(&dst), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
                 rt.SetTransform(&IDENTITY);
             }

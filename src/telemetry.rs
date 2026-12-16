@@ -44,17 +44,18 @@ struct Vehicle {
     gear: i32,                // 352: -1 R, 0 N, 1.. forward
     engine_rpm: f64,          // 356: mEngineRPM
     _unused3: [u8; 24],       // 364..388 (temps, clutch_rpm)
-    unfiltered_throttle: f64, // 388
-    unfiltered_brake: f64,    // 396
-    _unused4: [u8; 8],        // 404..412 (unfiltered steering)
-    unfiltered_clutch: f64,   // 412: torn-read sanity check only
-    _unused5: [u8; 16],       // 420..436 (filtered throttle, brake)
-    filtered_steering: f64,   // 436
-    _unused6a: [u8; 88],      // 444..532 (filtered clutch, shaft torque, wheels)
-    engine_max_rpm: f64,      // 532: rF2 mEngineMaxRPM
-    _unused6b: [u8; 206],     // 540..746
-    abs_active: u8,           // 746
-    _unused7: [u8; 1_141],    // 747..1888
+    unfiltered_throttle: f64,     // 388
+    unfiltered_brake: f64,        // 396
+    unfiltered_steering: f64,     // 404: raw driver steering -1..1 (zero game-filter lag)
+    unfiltered_clutch: f64,       // 412: torn-read sanity check only
+    _unused5: [u8; 24],           // 420..444 (filtered throttle, brake, steering)
+    _unused6a: [u8; 88],          // 444..532 (filtered clutch, shaft torque, wheels)
+    engine_max_rpm: f64,          // 532: rF2 mEngineMaxRPM
+    _unused6b: [u8; 152],         // 540..692
+    physical_steering_range: f32, // 692: rF2 mPhysicalSteeringWheelRange (deg; 0 on some GT3)
+    _unused6c: [u8; 50],          // 696..746
+    abs_active: u8,               // 746
+    _unused7: [u8; 1_141],        // 747..1888
 }
 
 const _: () = assert!(offset_of!(Vehicle, elapsed) == 12);
@@ -63,9 +64,10 @@ const _: () = assert!(offset_of!(Vehicle, gear) == 352);
 const _: () = assert!(offset_of!(Vehicle, engine_rpm) == 356);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_throttle) == 388);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_brake) == 396);
+const _: () = assert!(offset_of!(Vehicle, unfiltered_steering) == 404);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_clutch) == 412);
-const _: () = assert!(offset_of!(Vehicle, filtered_steering) == 436);
 const _: () = assert!(offset_of!(Vehicle, engine_max_rpm) == 532);
+const _: () = assert!(offset_of!(Vehicle, physical_steering_range) == 692);
 const _: () = assert!(offset_of!(Vehicle, abs_active) == 746);
 const _: () = assert!(std::mem::size_of::<Vehicle>() == VEHICLE_SIZE);
 
@@ -74,6 +76,7 @@ pub struct Sample {
     pub throttle: f32,
     pub brake: f32,
     pub steering: f32,
+    pub steer_range_deg: f32, // sanitized car lock-to-lock deg; 0 = missing (use config fallback)
     pub abs_active: bool,
     pub gear: i32,
     pub speed_kph: f32,
@@ -125,12 +128,28 @@ pub fn shift_fill(connected: bool, gear: i32, rpm: f32, max_rpm: f32) -> Option<
     (frac >= 0.95).then(|| frac.clamp(0.0, 1.0))
 }
 
+/// Car steering lock-to-lock range from telemetry: finite and plausible (180-1080 deg); else 0.
+pub fn sane_steer_range(v: f32) -> f32 {
+    if v.is_finite() && (180.0..=1_080.0).contains(&v) { v } else { 0.0 }
+}
+
+/// Effective steering range (deg): telemetry car lock when valid, else user fallback setting.
+pub fn effective_steer_range(car_deg: f32, fallback_deg: u32) -> f32 {
+    if car_deg > 0.0 { car_deg } else { fallback_deg.clamp(180, 900) as f32 }
+}
+
+/// Wheel rotation angle in radians from normalized steering (-1..1) and lock-to-lock degrees.
+pub fn steering_rad(steering: f32, range_deg: f32) -> f32 {
+    steering * (range_deg * 0.5).to_radians()
+}
+
 /// Adaptive repaint: 30fps only while visible telemetry changes; steady = 15fps.
 /// Epsilons ignore sub-pixel/format noise so a parked car settles. RPM included for the shift bar.
 pub fn telemetry_changed(a: &Sample, b: &Sample) -> bool {
     (a.throttle - b.throttle).abs() > 0.002
         || (a.brake - b.brake).abs() > 0.002
         || (a.steering - b.steering).abs() > 0.002
+        || (a.steer_range_deg - b.steer_range_deg).abs() > 0.5
         || a.gear != b.gear
         || (a.speed_kph - b.speed_kph).abs() > 0.05
         || a.abs_active != b.abs_active
@@ -291,11 +310,11 @@ pub fn reader(shared: Arc<Mutex<Shared>>, pill_hwnd: &'static AtomicIsize) {
                     let et = v.elapsed;
                     let lv = v.local_vel;
                     none_streak = 0;
-                    let (ut, ub, uc, fs, gr) = (v.unfiltered_throttle, v.unfiltered_brake, v.unfiltered_clutch, v.filtered_steering, v.gear);
+                    let (ut, ub, uc, us, gr) = (v.unfiltered_throttle, v.unfiltered_brake, v.unfiltered_clutch, v.unfiltered_steering, v.gear);
                     let valid = (-0.1..=1.1).contains(&ut)
                         && (-0.1..=1.1).contains(&ub)
                         && (-0.1..=1.1).contains(&uc)
-                        && (-1.1..=1.1).contains(&fs)
+                        && (-1.1..=1.1).contains(&us)
                         && (-1..=15).contains(&gr)
                         && et.is_finite()
                         && et >= 0.0;
@@ -305,7 +324,8 @@ pub fn reader(shared: Arc<Mutex<Shared>>, pill_hwnd: &'static AtomicIsize) {
                         let s = Sample {
                             throttle: pedal(v.unfiltered_throttle),
                             brake: pedal(v.unfiltered_brake),
-                            steering: steer(v.filtered_steering),
+                            steering: steer(v.unfiltered_steering),
+                            steer_range_deg: sane_steer_range(v.physical_steering_range),
                             abs_active: v.abs_active != 0,
                             gear: v.gear,
                             rpm: if v.engine_rpm.is_finite() { v.engine_rpm.clamp(0.0, 40_000.0) as f32 } else { 0.0 },
@@ -414,6 +434,23 @@ mod tests {
         let max = effective_max_rpm(0.0, 7000.0);
         assert_eq!(shift_fill(true, 3, 6649.0, max), None);
         assert!(shift_fill(true, 3, 6650.0, max).is_some());
+    }
+
+    #[test]
+    fn steering_range_auto_and_fallback_math() {
+        assert_eq!(sane_steer_range(480.0), 480.0);
+        assert_eq!(sane_steer_range(180.0), 180.0);
+        assert_eq!(sane_steer_range(1080.0), 1080.0);
+        assert_eq!(sane_steer_range(0.0), 0.0);
+        assert_eq!(sane_steer_range(179.0), 0.0);
+        assert_eq!(sane_steer_range(1081.0), 0.0);
+        assert_eq!(sane_steer_range(f32::NAN), 0.0);
+        // telemetry car range wins; 0 falls back to user setting
+        assert_eq!(effective_steer_range(450.0, 540), 450.0);
+        assert_eq!(effective_steer_range(0.0, 540), 540.0);
+        // full lock (+1.0) at 540 deg = +270 deg = 1.5*PI rad
+        assert!((steering_rad(1.0, 540.0) - 270.0f32.to_radians()).abs() < 1e-5);
+        assert!((steering_rad(-0.5, 360.0) - (-90.0f32).to_radians()).abs() < 1e-5);
     }
 
     #[test]
