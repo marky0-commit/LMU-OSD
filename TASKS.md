@@ -658,6 +658,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Smoke (isolated temp copy, 125% DPI): native screenshots verify crisp 1-physical-px borders/gaps, wheel, text outline, and Settings logo/layout; idle Settings-open CPU **0.0156 s / 6 s** (was 1.55 s), auto-hidden **0.0000 s / 4 s** (`WS_EX_TOOLWINDOW` set), RAM **52.1–55.9 MB WS / 57.5–60.0 MB private** (was 113 MB WS / 222 MB private).
 - Pending: owner live LMU driving test (CPU/GPU/RAM in Task Manager, trace smoothness, ABS yellow, RPM shift bar, custom skins, drag, `Win+D`, tray) before merging `v2-d2d` → `main`.
 
+### 117. v2.0 driving CPU/GPU optimization (2026-12-16)
+- Live monitor on `v2-d2d` during LMU driving showed 2.2–3.3% CPU / 2.2–2.6% GPU / 61.8 MB WS.
+- Fixes: cached `IDWriteTextLayout` + `DrawTextLayout` (replaces 9× per-label `DrawText` layout allocs) + 4-tap diagonal outline + grayscale text AA (`src/render.rs`); precomputed 5-point smoothed trace arrays once per frame (`src/render.rs`); skipped `WS_EX_LAYERED` when visible at 100% opacity so Direct2D presents directly without DWM layered readback (`src/main.rs`, re-enabled automatically for opacity <100% or hidden); reader wakes UI at 30 Hz instead of 60 Hz (`src/telemetry.rs`).
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 16/16 pass, `cargo build --release` PASS. Ready for owner relaunch + live re-measure in LMU.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

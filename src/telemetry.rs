@@ -336,7 +336,7 @@ pub fn reader(shared: Arc<Mutex<Shared>>, pill_hwnd: &'static AtomicIsize) {
                         }
                         g.latest = Some(s);
                         drop(g);
-                        if !was_connected || advanced {
+                        if !was_connected || (advanced && ticks.is_multiple_of(2)) {
                             wake();
                         }
                     }

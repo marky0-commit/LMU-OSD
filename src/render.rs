@@ -10,10 +10,10 @@ use windows::{
                 D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
                 D2D1_BITMAP_PROPERTIES, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
                 D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_PRESENT_OPTIONS_IMMEDIATELY, D2D1_RENDER_TARGET_PROPERTIES,
-                D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE,
             },
             DirectWrite::{
-                DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE_SHARED,
+                DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout, DWRITE_FACTORY_TYPE_SHARED,
                 DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                 DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_WORD_WRAPPING_NO_WRAP,
             },
@@ -71,6 +71,9 @@ pub struct Renderer {
     wheel_img: RgbaImage,
     bg_img: Option<RgbaImage>,
     fmt_cache: Vec<(u32, IDWriteTextFormat)>,
+    layout_cache: Vec<(u32, String, IDWriteTextLayout)>,
+    sm_thr: Vec<f32>,
+    sm_brk: Vec<f32>,
     thr_pts: Vec<D2D_POINT_2F>,
     brk_pts: Vec<D2D_POINT_2F>,
     abs_pts: Vec<D2D_POINT_2F>,
@@ -93,6 +96,9 @@ impl Renderer {
             wheel_img,
             bg_img,
             fmt_cache: Vec::new(),
+            layout_cache: Vec::with_capacity(64),
+            sm_thr: Vec::with_capacity(300),
+            sm_brk: Vec::with_capacity(300),
             thr_pts: Vec::with_capacity(512),
             brk_pts: Vec::with_capacity(512),
             abs_pts: Vec::with_capacity(128),
@@ -151,6 +157,7 @@ impl Renderer {
                 presentOptions: D2D1_PRESENT_OPTIONS_IMMEDIATELY,
             };
             let rt = unsafe { self.d2d.CreateHwndRenderTarget(&rt_props, &hwnd_props)? };
+            unsafe { rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE) };
             let brush = unsafe { rt.CreateSolidColorBrush(&d2d_color(WHITE), None)? };
             self.rt = Some(rt);
             self.brush = Some(brush);
@@ -194,6 +201,32 @@ impl Renderer {
         Some(fmt)
     }
 
+    fn text_layout(&mut self, size: f32, text: &str) -> Option<(IDWriteTextLayout, f32, f32)> {
+        let key = (size * 10.0).round() as u32;
+        let hw = (size * 10.0).max(80.0);
+        let hh = size * 0.8;
+        if let Some((_, _, lay)) = self.layout_cache.iter().find(|(k, s, _)| *k == key && s == text) {
+            return Some((lay.clone(), hw, hh));
+        }
+        let fmt = self.text_format(size)?;
+        let mut wide = [0u16; 32];
+        let mut n = 0usize;
+        for u in text.encode_utf16() {
+            if n < wide.len() {
+                wide[n] = u;
+                n += 1;
+            }
+        }
+        let lay = unsafe {
+            self.dwrite.CreateTextLayout(&wide[..n], &fmt, hw * 2.0, hh * 2.0).ok()?
+        };
+        if self.layout_cache.len() >= 96 {
+            self.layout_cache.clear();
+        }
+        self.layout_cache.push((key, text.to_string(), lay.clone()));
+        Some((lay, hw, hh))
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn render(
         &mut self,
@@ -211,17 +244,52 @@ impl Renderer {
         let w = self.pix_w as f32 / ppp;
         let h = self.pix_h as f32 / ppp;
         let rect = RectF::from_min_max(0.0, 0.0, w, h);
+        let cur = latest.unwrap_or_default();
 
-        // Pre-fetch text formats so we don't borrow `self` mutably while holding `rt`/`brush`.
-        let fmt_wait = self.text_format(h * 0.11);
-        let fmt_pct = if cfg.show_pct { self.text_format(h * 0.09) } else { None };
-        let fmt_gear = self.text_format(h * 0.40);
-        let fmt_speed = self.text_format(h * 0.21);
-        let fmt_unit = self.text_format(h * 0.09);
+        // Pre-fetch cached DirectWrite layouts before BeginDraw (zero per-outline layout allocs).
+        let lay_wait = if history.len() < 2 && !connected {
+            self.text_layout(h * 0.11, "WAITING FOR LMU")
+        } else {
+            None
+        };
+        let lay_pct_b = if cfg.show_pct {
+            self.text_layout(h * 0.09, &format!("{}", (cur.brake * 100.0).round() as i32))
+        } else {
+            None
+        };
+        let lay_pct_t = if cfg.show_pct {
+            self.text_layout(h * 0.09, &format!("{}", (cur.throttle * 100.0).round() as i32))
+        } else {
+            None
+        };
+        let gear_buf: [u8; 4];
+        let gear_s: &str = if !connected {
+            "-"
+        } else {
+            match cur.gear {
+                -1 => "R",
+                0 => "N",
+                1 => "1",
+                2 => "2",
+                3 => "3",
+                4 => "4",
+                5 => "5",
+                6 => "6",
+                7 => "7",
+                8 => "8",
+                g => {
+                    let n = g.clamp(0, 99) as u8;
+                    gear_buf = [b'0' + (n / 10), b'0' + (n % 10), 0, 0];
+                    std::str::from_utf8(&gear_buf[..2]).unwrap_or("?")
+                }
+            }
+        };
+        let lay_gear = self.text_layout(h * 0.40, gear_s);
+        let lay_speed = self.text_layout(h * 0.21, &format!("{}", cur.speed_kph.round() as i32));
+        let lay_unit = self.text_layout(h * 0.09, "km/h");
 
         let rt = self.rt.as_ref().unwrap().clone();
         let brush = self.brush.as_ref().unwrap().clone();
-        let cur = latest.unwrap_or_default();
 
         unsafe {
             rt.BeginDraw();
@@ -269,29 +337,53 @@ impl Renderer {
                     .min(history.len() - 2);
                 let span = (t_latest - history[first].t).clamp(0.5, window);
                 let plot = RectF::from_min_max(trace.x0, trace.y0 + 1.5, trace.x1, trace.y1 - 1.5);
+                // Precompute 5-point binomial smoothed values once per visible sample.
                 let last_smooth = history.len() - 1;
-                let smooth = |i: usize, f: fn(&Sample) -> f32| {
+                let n_vis = history.len() - first;
+                self.sm_thr.clear();
+                self.sm_brk.clear();
+                for i in first..history.len() {
                     if i == 0 || i == last_smooth {
-                        return f(&history[i]);
+                        self.sm_thr.push(history[i].throttle);
+                        self.sm_brk.push(history[i].brake);
+                    } else {
+                        let a = i.saturating_sub(2);
+                        let e = (i + 2).min(last_smooth);
+                        self.sm_thr.push(
+                            (history[a].throttle
+                                + 4.0 * history[i - 1].throttle
+                                + 6.0 * history[i].throttle
+                                + 4.0 * history[i + 1].throttle
+                                + history[e].throttle)
+                                / 16.0,
+                        );
+                        self.sm_brk.push(
+                            (history[a].brake
+                                + 4.0 * history[i - 1].brake
+                                + 6.0 * history[i].brake
+                                + 4.0 * history[i + 1].brake
+                                + history[e].brake)
+                                / 16.0,
+                        );
                     }
-                    let a = f(&history[i.saturating_sub(2)]);
-                    let e = f(&history[(i + 2).min(last_smooth)]);
-                    (a + 4.0 * f(&history[i - 1]) + 6.0 * f(&history[i]) + 4.0 * f(&history[i + 1]) + e) / 16.0
-                };
-                let pt = |i: usize, brake: bool| {
-                    let v = if brake { smooth(i, |s| s.brake) } else { smooth(i, |s| s.throttle) };
+                }
+                let sm_thr = &self.sm_thr;
+                let sm_brk = &self.sm_brk;
+                let pt = |idx: usize, brake: bool| {
+                    let v = if brake { sm_brk[idx] } else { sm_thr[idx] };
                     D2D_POINT_2F {
-                        x: trace_x(t_latest, history[i].t, span, plot),
+                        x: trace_x(t_latest, history[first + idx].t, span, plot),
                         y: (plot.y1 - v.clamp(0.0, 1.0) * plot.height()).clamp(plot.y0, plot.y1),
                     }
                 };
-                let steps_for = |i: usize| {
+                let steps_for = |idx: usize| {
                     trace_steps(
-                        (trace_x(t_latest, history[i].t, span, plot)
-                            - trace_x(t_latest, history[i - 1].t, span, plot))
+                        (trace_x(t_latest, history[first + idx].t, span, plot)
+                            - trace_x(t_latest, history[first + idx - 1].t, span, plot))
                         .abs(),
                     )
                 };
+                let last_idx = n_vis - 1;
                 let subdiv = |a: usize, b: usize, brake: bool, steps: u32, out: &mut Vec<D2D_POINT_2F>| {
                     if steps == 0 {
                         out.push(pt(b, brake));
@@ -300,7 +392,7 @@ impl Renderer {
                     let p0 = pt(a.saturating_sub(1), brake);
                     let p1 = pt(a, brake);
                     let p2 = pt(b, brake);
-                    let p3 = pt((b + 1).min(last_smooth), brake);
+                    let p3 = pt((b + 1).min(last_idx), brake);
                     for step in 1..=steps {
                         let t = step as f32 / steps as f32;
                         let t2 = t * t;
@@ -313,12 +405,12 @@ impl Renderer {
 
                 self.thr_pts.clear();
                 self.brk_pts.clear();
-                self.thr_pts.push(pt(first, false));
-                self.brk_pts.push(pt(first, true));
-                for i in (first + 1)..history.len() {
-                    let steps = steps_for(i);
-                    subdiv(i - 1, i, false, steps, &mut self.thr_pts);
-                    subdiv(i - 1, i, true, steps, &mut self.brk_pts);
+                self.thr_pts.push(pt(0, false));
+                self.brk_pts.push(pt(0, true));
+                for idx in 1..n_vis {
+                    let steps = steps_for(idx);
+                    subdiv(idx - 1, idx, false, steps, &mut self.thr_pts);
+                    subdiv(idx - 1, idx, true, steps, &mut self.brk_pts);
                 }
 
                 rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -326,25 +418,25 @@ impl Renderer {
                 draw_polyline(&self.d2d, &rt, &brush, &self.brk_pts, RED, 2.5);
 
                 // Batch contiguous ABS-active segments into single polylines.
-                let mut i = first + 1;
-                while i < history.len() {
-                    if history[i].abs_active {
+                let mut idx = 1;
+                while idx < n_vis {
+                    if history[first + idx].abs_active {
                         self.abs_pts.clear();
-                        self.abs_pts.push(pt(i - 1, true));
-                        while i < history.len() && history[i].abs_active {
-                            let steps = steps_for(i);
-                            subdiv(i - 1, i, true, steps, &mut self.abs_pts);
-                            i += 1;
+                        self.abs_pts.push(pt(idx - 1, true));
+                        while idx < n_vis && history[first + idx].abs_active {
+                            let steps = steps_for(idx);
+                            subdiv(idx - 1, idx, true, steps, &mut self.abs_pts);
+                            idx += 1;
                         }
                         draw_polyline(&self.d2d, &rt, &brush, &self.abs_pts, YELLOW, 2.5);
                     } else {
-                        i += 1;
+                        idx += 1;
                     }
                 }
                 rt.SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
             } else if !connected {
-                if let Some(fmt) = &fmt_wait {
-                    draw_text(&rt, &brush, fmt, "WAITING FOR LMU", trace.center_x(), trace.center_y(), h * 0.11, SUB_C, cfg.outline);
+                if let Some((lay, hw, hh)) = &lay_wait {
+                    draw_layout(&rt, &brush, lay, trace.center_x(), trace.center_y(), *hw, *hh, h * 0.11, SUB_C, cfg.outline);
                 }
             }
 
@@ -363,13 +455,13 @@ impl Renderer {
                 (cur.throttle, GREEN),
             ];
             let parts = bar_parts(bar_top, bar_h, ppp);
+            let pct_lays = [&lay_pct_b, &lay_pct_t];
             for (i, (v, color)) in bars.iter().enumerate() {
                 let x = bx0 + i as f32 * (bar_w + gap);
                 if cfg.show_pct {
-                    if let Some(fmt) = &fmt_pct {
-                        let s = format!("{}", (v * 100.0).round() as i32);
+                    if let Some((lay, hw, hh)) = pct_lays[i] {
                         let c = if connected { WHITE } else { DIM_C };
-                        draw_text(&rt, &brush, fmt, &s, x + bar_w * 0.5, bar_top - h * 0.09, h * 0.09, c, cfg.outline);
+                        draw_layout(&rt, &brush, lay, x + bar_w * 0.5, bar_top - h * 0.09, *hw, *hh, h * 0.09, c, cfg.outline);
                     }
                 }
                 let fill_seg = |(y, sh): (f32, f32), c: Rgba| {
@@ -394,34 +486,12 @@ impl Renderer {
 
             // 5. Gear + RPM shift bar + Speed
             let top_c = if connected { WHITE } else { DIM_C };
-            let gear_buf: [u8; 4];
-            let gear_s: &str = if !connected {
-                "-"
-            } else {
-                match cur.gear {
-                    -1 => "R",
-                    0 => "N",
-                    1 => "1",
-                    2 => "2",
-                    3 => "3",
-                    4 => "4",
-                    5 => "5",
-                    6 => "6",
-                    7 => "7",
-                    8 => "8",
-                    g => {
-                        let n = g.clamp(0, 99) as u8;
-                        gear_buf = [b'0' + (n / 10), b'0' + (n % 10), 0, 0];
-                        std::str::from_utf8(&gear_buf[..2]).unwrap_or("?")
-                    }
-                }
-            };
             let max_rpm = effective_max_rpm(cur.max_rpm, learned_peak);
             let shift = shift_fill(connected, cur.gear, cur.rpm, max_rpm);
             let gear_c = gear_color(connected, cur.gear, shift.is_some());
             let gear_x = bx0 + total + w * 0.050;
-            if let Some(fmt) = &fmt_gear {
-                draw_text(&rt, &brush, fmt, gear_s, gear_x, cy, h * 0.40, gear_c, cfg.outline);
+            if let Some((lay, hw, hh)) = &lay_gear {
+                draw_layout(&rt, &brush, lay, gear_x, cy, *hw, *hh, h * 0.40, gear_c, cfg.outline);
             }
             if let Some(fill) = shift {
                 let bw = w * 0.06;
@@ -434,12 +504,11 @@ impl Renderer {
                 rt.FillRectangle(&d2d_rect(RectF::from_min_size(bx, by, bw * fill, bh)), &brush);
             }
             let sx = gear_x + w * 0.068;
-            if let Some(fmt) = &fmt_speed {
-                let sp = format!("{}", cur.speed_kph.round() as i32);
-                draw_text(&rt, &brush, fmt, &sp, sx, cy - h * 0.06, h * 0.21, top_c, cfg.outline);
+            if let Some((lay, hw, hh)) = &lay_speed {
+                draw_layout(&rt, &brush, lay, sx, cy - h * 0.06, *hw, *hh, h * 0.21, top_c, cfg.outline);
             }
-            if let Some(fmt) = &fmt_unit {
-                draw_text(&rt, &brush, fmt, "km/h", sx, cy + h * 0.12, h * 0.09, SUB_C, cfg.outline);
+            if let Some((lay, hw, hh)) = &lay_unit {
+                draw_layout(&rt, &brush, lay, sx, cy + h * 0.12, *hw, *hh, h * 0.09, SUB_C, cfg.outline);
             }
 
             // 6. Steering wheel image (hardware rotated)
@@ -518,42 +587,27 @@ unsafe fn draw_border(
 }
 
 #[allow(clippy::too_many_arguments)]
-unsafe fn draw_text(
+unsafe fn draw_layout(
     rt: &ID2D1HwndRenderTarget,
     brush: &ID2D1SolidColorBrush,
-    fmt: &IDWriteTextFormat,
-    text: &str,
+    lay: &IDWriteTextLayout,
     cx: f32,
     cy: f32,
+    hw: f32,
+    hh: f32,
     size: f32,
     color: Rgba,
     outline: bool,
 ) {
-    let mut wide = [0u16; 32];
-    let mut n = 0usize;
-    for u in text.encode_utf16() {
-        if n < wide.len() {
-            wide[n] = u;
-            n += 1;
-        }
-    }
-    let hw = (size * 10.0).max(80.0);
-    let hh = size * 0.8;
-    let draw = |dx: f32, dy: f32, c: Rgba| {
-        brush.SetColor(&d2d_color(c));
-        let r = D2D_RECT_F { left: cx - hw + dx, top: cy - hh + dy, right: cx + hw + dx, bottom: cy + hh + dy };
-        rt.DrawText(&wide[..n], fmt, &r, brush, D2D1_DRAW_TEXT_OPTIONS_NONE, windows::Win32::Graphics::DirectWrite::DWRITE_MEASURING_MODE_NATURAL);
-    };
+    let ox = cx - hw;
+    let oy = cy - hh;
     if outline {
         let off = (size * 0.04).clamp(1.0, 1.75);
-        let oc = Rgba(0, 0, 0, 185);
-        for dx in [-off, 0.0, off] {
-            for dy in [-off, 0.0, off] {
-                if dx != 0.0 || dy != 0.0 {
-                    draw(dx, dy, oc);
-                }
-            }
+        brush.SetColor(&d2d_color(Rgba(0, 0, 0, 185)));
+        for (dx, dy) in [(-off, -off), (off, -off), (-off, off), (off, off)] {
+            rt.DrawTextLayout(D2D_POINT_2F { x: ox + dx, y: oy + dy }, lay, brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
         }
     }
-    draw(0.0, 0.0, color);
+    brush.SetColor(&d2d_color(color));
+    rt.DrawTextLayout(D2D_POINT_2F { x: ox, y: oy }, lay, brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
 }

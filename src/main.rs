@@ -126,8 +126,12 @@ impl AppState {
 
     fn sync_window_styles(&mut self, desired_hidden: bool, cfg: &Config) {
         unsafe {
+            let need_layered = desired_hidden || cfg.opacity < 100;
             let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
-            let mut want = (WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_NOACTIVATE).0 as isize;
+            let mut want = (WS_EX_TOPMOST | WS_EX_NOACTIVATE).0 as isize;
+            if need_layered {
+                want |= WS_EX_LAYERED.0 as isize;
+            }
             if cfg.locked {
                 want |= WS_EX_TRANSPARENT.0 as isize;
             }
@@ -149,11 +153,13 @@ impl AppState {
                 );
                 self.applied_pct = u32::MAX;
             }
-            let eff_pct = if desired_hidden { 0 } else { cfg.opacity };
-            if eff_pct != self.applied_pct {
-                self.applied_pct = eff_pct;
-                let alpha = (eff_pct as f32 / 100.0 * 255.0).round() as u8;
-                let _ = SetLayeredWindowAttributes(self.hwnd, COLORREF(0), alpha, LWA_ALPHA);
+            if need_layered {
+                let eff_pct = if desired_hidden { 0 } else { cfg.opacity };
+                if eff_pct != self.applied_pct {
+                    self.applied_pct = eff_pct;
+                    let alpha = (eff_pct as f32 / 100.0 * 255.0).round() as u8;
+                    let _ = SetLayeredWindowAttributes(self.hwnd, COLORREF(0), alpha, LWA_ALPHA);
+                }
             }
         }
     }
