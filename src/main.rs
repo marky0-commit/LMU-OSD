@@ -31,10 +31,10 @@ use windows::{
                 CreateWindowExW, DefWindowProcW, DispatchMessageW, GetForegroundWindow,
                 GetMessageW, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
                 PostQuitMessage, RegisterClassW, SendMessageW, SetLayeredWindowAttributes,
-                SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
-                GWL_EXSTYLE, GWLP_USERDATA, HTCAPTION, HWND_TOPMOST, LWA_ALPHA, MSG,
-                SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE,
-                SW_SHOWNOACTIVATE, WM_DPICHANGED, WM_EXITSIZEMOVE, WM_LBUTTONDOWN, WM_NCLBUTTONDOWN,
+                SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, SystemParametersInfoW,
+                TranslateMessage, GWL_EXSTYLE, GWLP_USERDATA, HTCAPTION, HWND_TOPMOST, LWA_ALPHA,
+                MSG, SPI_GETWORKAREA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+                SWP_NOZORDER, SW_RESTORE, SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WM_DPICHANGED, WM_EXITSIZEMOVE, WM_LBUTTONDOWN, WM_NCLBUTTONDOWN,
                 WM_PAINT, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
                 WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
             },
@@ -49,7 +49,7 @@ use crate::{
     render::Renderer,
     settings::{
         create_settings_window, show_settings_window, sync_controls, WM_SETTINGS_CHANGED,
-        WM_SETTINGS_CLOSED,
+        WM_SETTINGS_CLOSED, WM_SETTINGS_RESET_POS,
     },
     telemetry::{reader, telemetry_changed, Sample, Shared, HISTORY, WM_APP_DATA},
     tray::{
@@ -333,6 +333,32 @@ impl AppState {
         }
     }
 
+    fn reset_position(&mut self) {
+        let mut wa = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let mut wr = RECT::default();
+        unsafe {
+            let _ = SystemParametersInfoW(
+                SPI_GETWORKAREA,
+                0,
+                Some((&mut wa as *mut RECT).cast()),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            );
+            let _ = GetWindowRect(self.hwnd, &mut wr);
+            let pw = (wr.right - wr.left).max(1);
+            let ph = (wr.bottom - wr.top).max(1);
+            let x = wa.left + ((wa.right - wa.left) - pw) / 2;
+            let y = (wa.bottom - ph - 40).max(wa.top + 20);
+            let _ = SetWindowPos(self.hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        let c = *self.cfg.lock().unwrap();
+        self.forced_hidden = false;
+        self.visible_until = Instant::now() + Duration::from_secs(5);
+        self.sync_window_styles(false, &c);
+        self.is_hidden = false;
+        self.save_current_pos();
+        self.request_paint();
+    }
+
     fn on_settings_changed(&mut self) {
         let c = *self.cfg.lock().unwrap();
         let scale_changed = c.scale_idx != self.applied_cfg.scale_idx;
@@ -420,6 +446,10 @@ unsafe extern "system" fn pill_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
             }
             WM_SETTINGS_CLOSED => {
                 app.visible_until = Instant::now() + Duration::from_secs(3);
+                return LRESULT(0);
+            }
+            WM_SETTINGS_RESET_POS => {
+                app.reset_position();
                 return LRESULT(0);
             }
             WM_TRAY_OPEN_SETTINGS => {

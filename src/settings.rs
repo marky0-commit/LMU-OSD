@@ -4,15 +4,18 @@ use windows::{
     core::{w, PCWSTR},
     Win32::{
         Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM},
-        Graphics::Gdi::{
-            CreateFontW, GetSysColor, GetSysColorBrush, HBRUSH, HFONT, CLIP_DEFAULT_PRECIS,
-            COLOR_BTNFACE, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, FF_DONTCARE,
-            OUT_DEFAULT_PRECIS,
+        Graphics::{
+            Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE},
+            Gdi::{
+                CreateFontW, CreateSolidBrush, SetBkColor, SetTextColor, HBRUSH, HDC, HFONT,
+                CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY, FF_DONTCARE,
+                OUT_DEFAULT_PRECIS,
+            },
         },
         UI::{
             Controls::{
-                InitCommonControlsEx, ICC_BAR_CLASSES, INITCOMMONCONTROLSEX, TBM_SETPOS,
-                TBM_SETRANGE, TBS_AUTOTICKS, TBS_HORZ, TRACKBAR_CLASSW,
+                InitCommonControlsEx, SetWindowTheme, ICC_BAR_CLASSES, INITCOMMONCONTROLSEX,
+                TBM_SETPOS, TBM_SETRANGE, TBS_HORZ, TBS_NOTICKS, TRACKBAR_CLASSW,
             },
             HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow},
             WindowsAndMessaging::{
@@ -20,9 +23,9 @@ use windows::{
                 GetWindowLongPtrW, PostMessageW, RegisterClassW, SendMessageW, SetWindowLongPtrW,
                 SetWindowTextW, ShowWindow, BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX,
                 BS_AUTORADIOBUTTON, BS_PUSHBUTTON, GWLP_USERDATA, HMENU, SW_HIDE, SW_SHOW, WM_APP,
-                WM_CLOSE, WM_COMMAND, WM_CTLCOLORSTATIC, WM_HSCROLL, WM_SETFONT, WNDCLASSW,
-                WS_CAPTION, WS_CHILD, WS_EX_TOPMOST, WS_GROUP, WS_OVERLAPPED, WS_SYSMENU,
-                WS_TABSTOP, WS_VISIBLE,
+                WM_CLOSE, WM_COMMAND, WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WM_HSCROLL, WM_SETFONT,
+                WNDCLASSW, WS_CAPTION, WS_CHILD, WS_EX_TOPMOST, WS_GROUP, WS_OVERLAPPED,
+                WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
             },
         },
     },
@@ -34,7 +37,10 @@ use crate::tray::{force_foreground, logo_icon, WM_TRAY_QUIT};
 
 pub const WM_SETTINGS_CHANGED: u32 = WM_APP + 20;
 pub const WM_SETTINGS_CLOSED: u32 = WM_APP + 21;
+pub const WM_SETTINGS_RESET_POS: u32 = WM_APP + 22;
 const TBM_GETPOS: u32 = 0x0400; // WM_USER (omitted from windows 0.58 Controls)
+const DARK_BG: COLORREF = COLORREF(0x0020_2020);
+const DARK_FG: COLORREF = COLORREF(0x00F0_F0F0);
 
 const ID_SCALE_0: i32 = 201;
 const ID_SCALE_1: i32 = 202;
@@ -54,10 +60,12 @@ const ID_STEER_SLD: i32 = 215;
 const ID_MPH: i32 = 216;
 const ID_FILTERED: i32 = 217;
 const ID_FFB_CLIP: i32 = 218;
+const ID_RESET_POS: i32 = 219;
 
 struct SettingsState {
     pill_hwnd: HWND,
     cfg: Arc<Mutex<Config>>,
+    bg_brush: HBRUSH,
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -87,13 +95,12 @@ unsafe fn make_font(dpi: u32, pt: i32, bold: bool) -> HFONT {
 unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const SettingsState;
     match msg {
-        WM_CTLCOLORSTATIC => {
-            let brush: HBRUSH = GetSysColorBrush(COLOR_BTNFACE);
-            windows::Win32::Graphics::Gdi::SetBkColor(
-                windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut _),
-                COLORREF(GetSysColor(COLOR_BTNFACE)),
-            );
-            return LRESULT(brush.0 as isize);
+        WM_CTLCOLORSTATIC | WM_CTLCOLORBTN if !ptr.is_null() => {
+            let st = &*ptr;
+            let hdc = HDC(wparam.0 as *mut _);
+            SetTextColor(hdc, DARK_FG);
+            SetBkColor(hdc, DARK_BG);
+            return LRESULT(st.bg_brush.0 as isize);
         }
         WM_COMMAND if !ptr.is_null() => {
             let st = &*ptr;
@@ -115,6 +122,10 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
                 ID_FFB_CLIP => st.cfg.lock().unwrap().ffb_clip = checked(ID_FFB_CLIP),
                 ID_LOCKED => st.cfg.lock().unwrap().locked = checked(ID_LOCKED),
                 ID_AUTOHIDE => st.cfg.lock().unwrap().autohide = checked(ID_AUTOHIDE),
+                ID_RESET_POS => {
+                    let _ = PostMessageW(st.pill_hwnd, WM_SETTINGS_RESET_POS, WPARAM(0), LPARAM(0));
+                    return LRESULT(0);
+                }
                 ID_QUIT => {
                     let _ = PostMessageW(st.pill_hwnd, WM_TRAY_QUIT, WPARAM(0), LPARAM(0));
                     return LRESULT(0);
@@ -178,10 +189,11 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
         };
         let _ = InitCommonControlsEx(&icc);
 
+        let bg_brush = CreateSolidBrush(DARK_BG);
         let wc = WNDCLASSW {
             lpfnWndProc: Some(settings_proc),
             hIcon: logo_icon(32),
-            hbrBackground: GetSysColorBrush(COLOR_BTNFACE),
+            hbrBackground: bg_brush,
             lpszClassName: w!("LMU_OSD_Settings"),
             ..Default::default()
         };
@@ -205,6 +217,14 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
             return HWND::default();
         };
 
+        let dark: i32 = 1;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            (&dark as *const i32).cast(),
+            std::mem::size_of::<i32>() as u32,
+        );
+
         let dpi = GetDpiForWindow(hwnd).max(96);
         let s = |v: i32| -> i32 { (v * dpi as i32 + 48) / 96 };
 
@@ -225,10 +245,10 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
         let font_bold = make_font(dpi, 10, true);
         let font_small = make_font(dpi, 9, false);
 
-        let state = Box::new(SettingsState { pill_hwnd, cfg: cfg.clone() });
+        let state = Box::new(SettingsState { pill_hwnd, cfg: cfg.clone(), bg_brush });
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(state) as isize);
 
-        let add = |class: PCWSTR, text: &str, st_flags: u32, x: i32, y: i32, w_: i32, h: i32, id: i32, font: HFONT| {
+        let add = |class: PCWSTR, text: &str, st_flags: u32, x: i32, y: i32, w_: i32, h: i32, id: i32, font: HFONT, theme: Option<PCWSTR>| {
             let wt = wide(text);
             if let Ok(ch) = CreateWindowExW(
                 Default::default(),
@@ -245,54 +265,60 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
                 None,
             ) {
                 SendMessageW(ch, WM_SETFONT, WPARAM(font.0 as usize), LPARAM(1));
+                if let Some(th) = theme {
+                    let _ = SetWindowTheme(ch, th, w!(""));
+                }
             }
         };
 
+        let no_theme = Some(w!(""));
+        let dark_btn = Some(w!("DarkMode_Explorer"));
+
         let mut y = 12;
-        add(w!("STATIC"), "Display", 0, 16, y, 330, 20, 0, font_bold);
+        add(w!("STATIC"), "Display", 0, 16, y, 330, 20, 0, font_bold, None);
         y += 24;
-        add(w!("STATIC"), "Size:", 0, 16, y + 2, 46, 20, 0, font_body);
-        add(w!("BUTTON"), "Small", BS_AUTORADIOBUTTON as u32 | WS_GROUP.0 | WS_TABSTOP.0, 68, y, 72, 22, ID_SCALE_0, font_body);
-        add(w!("BUTTON"), "Normal", BS_AUTORADIOBUTTON as u32, 146, y, 80, 22, ID_SCALE_1, font_body);
-        add(w!("BUTTON"), "Large", BS_AUTORADIOBUTTON as u32, 232, y, 72, 22, ID_SCALE_2, font_body);
+        add(w!("STATIC"), "Size:", 0, 16, y + 2, 46, 20, 0, font_body, None);
+        add(w!("BUTTON"), "Small", BS_AUTORADIOBUTTON as u32 | WS_GROUP.0 | WS_TABSTOP.0, 68, y, 72, 22, ID_SCALE_0, font_body, no_theme);
+        add(w!("BUTTON"), "Normal", BS_AUTORADIOBUTTON as u32, 146, y, 80, 22, ID_SCALE_1, font_body, no_theme);
+        add(w!("BUTTON"), "Large", BS_AUTORADIOBUTTON as u32, 232, y, 72, 22, ID_SCALE_2, font_body, no_theme);
         y += 30;
 
-        add(w!("STATIC"), "Opacity: 100%", 0, 16, y, 330, 18, ID_OPACITY_LBL, font_body);
+        add(w!("STATIC"), "Opacity: 100%", 0, 16, y, 330, 18, ID_OPACITY_LBL, font_body, None);
         y += 20;
-        add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_OPACITY_SLD, font_body);
+        add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_OPACITY_SLD, font_body, dark_btn);
         y += 32;
 
-        add(w!("STATIC"), "Background dim: 60%", 0, 16, y, 330, 18, ID_BGDIM_LBL, font_body);
+        add(w!("STATIC"), "Background dim: 60%", 0, 16, y, 330, 18, ID_BGDIM_LBL, font_body, None);
         y += 20;
-        add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_BGDIM_SLD, font_body);
+        add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_BGDIM_SLD, font_body, dark_btn);
         y += 32;
 
-        add(w!("STATIC"), "Steering lock fallback: 540°", 0, 16, y, 330, 18, ID_STEER_LBL, font_body);
+        add(w!("STATIC"), "Steering lock fallback: 540°", 0, 16, y, 330, 18, ID_STEER_LBL, font_body, None);
         y += 20;
-        add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_AUTOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_STEER_SLD, font_body);
+        add(TRACKBAR_CLASSW, "", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP.0, 14, y, 340, 28, ID_STEER_SLD, font_body, dark_btn);
         y += 32;
 
-        add(w!("BUTTON"), "Text outline (over background)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_OUTLINE, font_body);
+        add(w!("BUTTON"), "Text outline (over background)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_OUTLINE, font_body, no_theme);
         y += 24;
-        add(w!("BUTTON"), "Show pedal %", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_SHOW_PCT, font_body);
+        add(w!("BUTTON"), "Show pedal %", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_SHOW_PCT, font_body, no_theme);
         y += 24;
-        add(w!("BUTTON"), "Panel borders", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_BORDERS, font_body);
+        add(w!("BUTTON"), "Panel borders", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_BORDERS, font_body, no_theme);
         y += 24;
-        add(w!("BUTTON"), "Speed in mph", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_MPH, font_body);
+        add(w!("BUTTON"), "Speed in mph", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_MPH, font_body, no_theme);
         y += 24;
-        add(w!("BUTTON"), "Filtered trace (TC/ABS)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_FILTERED, font_body);
+        add(w!("BUTTON"), "Filtered trace (TC/ABS)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_FILTERED, font_body, no_theme);
         y += 24;
-        add(w!("BUTTON"), "FFB clip dot", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_FFB_CLIP, font_body);
+        add(w!("BUTTON"), "FFB clip dot", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_FFB_CLIP, font_body, no_theme);
         y += 32;
 
-        add(w!("STATIC"), "Behavior", 0, 16, y, 330, 20, 0, font_bold);
+        add(w!("STATIC"), "Behavior", 0, 16, y, 330, 20, 0, font_bold, None);
         y += 22;
-        add(w!("BUTTON"), "Locked (click-through)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_LOCKED, font_body);
+        add(w!("BUTTON"), "Locked (click-through)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_LOCKED, font_body, no_theme);
         y += 24;
-        add(w!("BUTTON"), "Auto-hide when off-track", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_AUTOHIDE, font_body);
+        add(w!("BUTTON"), "Auto-hide when off-track", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_AUTOHIDE, font_body, no_theme);
         y += 32;
 
-        add(w!("STATIC"), "Images", 0, 16, y, 330, 20, 0, font_bold);
+        add(w!("STATIC"), "Images", 0, 16, y, 330, 20, 0, font_bold, None);
         y += 20;
         add(
             w!("STATIC"),
@@ -304,10 +330,12 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
             46,
             0,
             font_small,
+            None,
         );
         y += 52;
 
-        add(w!("BUTTON"), "Quit overlay", BS_PUSHBUTTON as u32 | WS_TABSTOP.0, 16, y, 110, 28, ID_QUIT, font_body);
+        add(w!("BUTTON"), "Reset position", BS_PUSHBUTTON as u32 | WS_TABSTOP.0, 16, y, 120, 28, ID_RESET_POS, font_body, dark_btn);
+        add(w!("BUTTON"), "Quit overlay", BS_PUSHBUTTON as u32 | WS_TABSTOP.0, 148, y, 110, 28, ID_QUIT, font_body, dark_btn);
 
         if let Ok(op_h) = GetDlgItem(hwnd, ID_OPACITY_SLD) {
             SendMessageW(op_h, TBM_SETRANGE, WPARAM(1), LPARAM((100isize << 16) | 30));

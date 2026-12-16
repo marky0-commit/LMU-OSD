@@ -15,7 +15,7 @@ Status: **v2.0.0 native Win32 + Direct2D rewrite complete and verified live in L
 2. **Speed unit toggle (`km/h` ↔ `mph`)** (FEATURES item 20, built 2026-12-16 §123, owner test pending) — `mph=0/1` (default `0`), Settings checkbox, 1 multiply + cached label.
 3. **Filtered vs unfiltered trace toggle** (FEATURES item 21, built 2026-12-16 §124, owner test pending) — `filtered=0/1` (default `0`), reads existing `Vehicle` @420/@428, shows TC/ABS-applied vs raw pedals.
 4. **FFB clip dot** (FEATURES item 22, built 2026-12-17 §125, owner test pending) — reads existing `Vehicle` @452 (`steering_shaft_torque`), tiny red dot near wheel when `|torque| >= 12 Nm`, toggleable `ffb_clip=0/1`.
-5. **Settings polish** (FEATURES item 23) — Win32 dark mode + "Reset position" button (Settings-only, zero driving cost).
+5. **Settings polish** (FEATURES item 23, built 2026-12-17 §126, owner test pending) — Win32 dark mode (`DWMWA_USE_IMMERSIVE_DARK_MODE` + dark brush/text) + "Reset position" button (bottom-center of work area, zero driving cost).
 - Deferred: TC/ABS badges, clutch bar (only if owner asks later).
 
 ## Known limits (accepted)

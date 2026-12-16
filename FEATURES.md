@@ -403,13 +403,14 @@ with missing keys defaulted.
       (default `1`, Settings checkbox **"FFB clip dot"**). **Perf impact:**
       zero (one tiny `FillEllipse` only while clipping; no extra bars/buffers).
       *(Built 2026-12-17, TASKS §125; owner live test pending.)*
-- [ ] **23. Settings polish (dark mode + Reset position)** —
+- [x] **23. Settings polish (dark mode + Reset position)** —
       (a) Dark mode on the native Win32 Settings window
-      (`DwmSetWindowAttribute` `DWMWA_USE_IMMERSIVE_DARK_MODE` + dark brush/
-      light text on controls);
-      (b) **"Reset position"** button in Behavior/App to snap pill back to
-      default visible spot (e.g. bottom-center or `(100, 100)`) and save.
+      (`DwmSetWindowAttribute` `DWMWA_USE_IMMERSIVE_DARK_MODE` + dark brush
+      `rgb(32,32,32)` / light text + tick-free sliders);
+      (b) **"Reset position"** button beside "Quit overlay" to snap pill to
+      bottom-center of primary monitor work area (`SPI_GETWORKAREA`) and save.
       **Perf impact:** zero while driving (Settings-only, closed during play).
+      *(Built 2026-12-17, TASKS §126; owner live test pending.)*
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 

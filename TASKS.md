@@ -703,6 +703,12 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - `src/lib.rs`, `src/main.rs`, `src/settings.rs`, `src/render.rs`: added `ffb_clip=0/1` config key (default `1`, old configs default `1`), "FFB clip dot" checkbox in Settings Display, live reload, and tiny red `FillEllipse` at top-right of wheel only while clipping.
 - Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 20/20 pass, `cargo build --release` PASS (496 KB). Owner live test pending before item 23.
 
+### 126. Item 23 built: Settings dark mode + Reset position (2026-12-17)
+- `Cargo.toml`: added `Win32_Graphics_Dwm` feature to `windows 0.58`.
+- `src/settings.rs`: dark titlebar (`DwmSetWindowAttribute` `DWMWA_USE_IMMERSIVE_DARK_MODE`), dark window/control brush (`rgb(32,32,32)`) + crisp light text (`WM_CTLCOLORSTATIC`/`WM_CTLCOLORBTN` + `SetWindowTheme`), clean tick-free sliders (`TBS_NOTICKS`), and **"Reset position"** button beside "Quit overlay".
+- `src/main.rs`: handles `WM_SETTINGS_RESET_POS` → snaps pill to bottom-center of primary monitor work area (`SPI_GETWORKAREA`), ensures visible, saves config, repaints.
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 20/20 pass, `cargo build --release` PASS (**498 KB**); isolated smoke screenshot verified dark Settings UI (481×750, no clipping) and `Reset position` moved pill to `(691, 855)`. Zero driving perf cost. Owner check pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
