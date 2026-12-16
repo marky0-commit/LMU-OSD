@@ -828,13 +828,19 @@ const BAR_CAP_H: f32 = 3.0;
 const BAR_CAP_GAP: f32 = 1.0;
 
 /// Three stacked segments (top cap, main body, bottom cap) with show-through gaps between them.
-fn bar_parts(bar_top: f32, bar_h: f32) -> [(f32, f32); 3] {
-    let body_top = bar_top + BAR_CAP_H + BAR_CAP_GAP;
-    let body_h = (bar_h - 2.0 * (BAR_CAP_H + BAR_CAP_GAP)).max(0.0);
+/// Edges snap to physical pixels so the 1px gap renders as exactly 1 physical row at any DPI
+/// (1 logical px = 1.25 physical at 125% straddled two rows and made the top gap look 2px).
+fn bar_parts(bar_top: f32, bar_h: f32, ppp: f32) -> [(f32, f32); 3] {
+    let top_px = (bar_top * ppp).round();
+    let bot_px = ((bar_top + bar_h) * ppp).round();
+    let cap_px = (BAR_CAP_H * ppp).round().max(1.0);
+    let gap_px = (BAR_CAP_GAP * ppp).round().max(1.0);
+    let body_px = (bot_px - top_px - 2.0 * (cap_px + gap_px)).max(0.0);
+    let inv = 1.0 / ppp;
     [
-        (bar_top, BAR_CAP_H),
-        (body_top, body_h),
-        (bar_top + bar_h - BAR_CAP_H, BAR_CAP_H),
+        (top_px * inv, cap_px * inv),
+        ((top_px + cap_px + gap_px) * inv, body_px * inv),
+        ((bot_px - cap_px) * inv, cap_px * inv),
     ]
 }
 
@@ -1169,7 +1175,7 @@ impl eframe::App for App {
                     (cur.throttle, GREEN),
                 ];
                 let dim_c = Color32::from_rgb(120, 120, 125);
-                let parts = bar_parts(bar_top, bar_h);
+                let parts = bar_parts(bar_top, bar_h, ctx.pixels_per_point());
                 for (i, (v, color)) in bars.iter().enumerate() {
                     let x = bx0 + i as f32 * (bar_w + gap);
                     if st.show_pct {
@@ -1549,8 +1555,8 @@ mod tests {
 
     #[test]
     fn bar_parts_three_segments_with_1px_gaps() {
-        // 3px cap, 1px gap, body, 1px gap, 3px cap; total = bar_h
-        let parts = bar_parts(10.0, 73.0);
+        // 100% DPI: 3px cap, 1px gap, body, 1px gap, 3px cap; total = bar_h
+        let parts = bar_parts(10.0, 73.0, 1.0);
         assert_eq!(parts[0], (10.0, 3.0));
         assert_eq!(parts[1], (14.0, 65.0));
         assert_eq!(parts[2], (80.0, 3.0));
@@ -1558,6 +1564,28 @@ mod tests {
         assert!((parts[1].0 - (parts[0].0 + parts[0].1) - 1.0).abs() < 1e-4);
         assert!((parts[2].0 - (parts[1].0 + parts[1].1) - 1.0).abs() < 1e-4);
         assert!((parts[2].0 + parts[2].1 - 83.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn bar_parts_snap_to_physical_pixels_at_125_dpi() {
+        // 125%: 6..94 logical = 7.5..117.5 physical -> snapped edges, symmetric 1-physical-px gaps
+        let ppp = 1.25;
+        let parts = bar_parts(6.0, 88.0, ppp);
+        let top_px = (parts[0].0 * ppp).round();
+        let top_cap_px = (parts[0].1 * ppp).round();
+        let body_px = (parts[1].0 * ppp).round();
+        let body_h_px = (parts[1].1 * ppp).round();
+        let bot_px = (parts[2].0 * ppp).round();
+        let bot_cap_px = (parts[2].1 * ppp).round();
+        // every edge is an integer physical pixel
+        for v in [parts[0].0, parts[0].1, parts[1].0, parts[1].1, parts[2].0, parts[2].1] {
+            assert!((v * ppp - (v * ppp).round()).abs() < 1e-4, "edge {v} not pixel-snapped");
+        }
+        // top gap == bottom gap == exactly 1 physical pixel
+        assert_eq!(body_px - (top_px + top_cap_px), 1.0);
+        assert_eq!(bot_px - (body_px + body_h_px), 1.0);
+        assert_eq!(top_cap_px, 4.0); // round(3 * 1.25)
+        assert_eq!(bot_cap_px, 4.0);
     }
 
     #[test]

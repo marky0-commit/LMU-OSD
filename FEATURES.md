@@ -292,9 +292,10 @@ loading (missing keys = defaults).
       (raw ≥ 0.005); body fills proportionally; unlit = track color; colors
       follow fill incl. ABS yellow. Caps present in both layouts (numbers ON =
       shorter bars, same style).
-      *(Built 2026-12-16, TASKS §108 + §109 revision; gap 2px→1px §110:
-      `bar_layout()`, `bar_parts()`, `bar_caps()` + tests; smoke-verified
-      empty-state 3-segment look both layouts; owner live test pending.)*
+      *(Built 2026-12-16, TASKS §108 + §109 revision; gap 2px→1px §110;
+      physical-pixel snapping for the 1px gap at any DPI §111: `bar_layout()`,
+      `bar_parts()`, `bar_caps()` + tests; smoke-verified empty-state
+      3-segment look both layouts; owner live test pending.)*
 - [ ] **12. Panel borders** (owner asked 2026-12-16, surveyed) — thin outline
       around the **graph canvas** and around **each segment** of the
       throttle/brake bars (caps + body each boxed; gaps stay clean). Color

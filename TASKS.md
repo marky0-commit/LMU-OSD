@@ -623,6 +623,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Code: `BAR_CAP_GAP` 2.0→1.0, test renamed `bar_parts_three_segments_with_1px_gaps` updated (body 65px at 73px bar). Borders recorded as FEATURES item 12 (gear RPM → 13, perf → 14) + PLAN queue updated; no border code yet (next item).
 - Verified: clippy clean, tests 8/8, release PASS 4.19 MB. Owner live test pending for gap look.
 
+### 111. Fix: top cap gap rendered 2px at 125% DPI (2026-12-16)
+- Owner: top cap gap doesn't look like 1px. Probe of live render (125% scaling, isolated temp copy, solid bg) measured top gap = 2 physical rows, bottom gap = 1 row: 1 logical px = 1.25 physical and bar edges sat on fractional physical offsets (6 logical = 7.5 physical), so the top gap straddled two rows.
+- Fix: `bar_parts(bar_top, bar_h, ppp)` now snaps segment edges/caps/gap to physical pixel grid (cap = round(3×ppp), gap = max(1, round(1×ppp)), body = remainder). At 125%: cap 4 / gap 1 / body 100 / gap 1 / cap 4 physical px; at 100%: 3 / 1 / 80 / 1 / 3. New test `bar_parts_snap_to_physical_pixels_at_125_dpi`.
+- Verified: clippy clean, tests 9/9, release PASS; live probe re-measured gaps = 1 physical row top and bottom (symmetric). Owner recheck pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
