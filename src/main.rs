@@ -825,7 +825,7 @@ fn bar_layout(rect: Rect, trace: Rect, show_pct: bool) -> (f32, f32) {
 }
 
 const BAR_CAP_H: f32 = 3.0;
-const BAR_CAP_GAP: f32 = 2.0;
+const BAR_CAP_GAP: f32 = 1.0;
 
 /// Three stacked segments (top cap, main body, bottom cap) with show-through gaps between them.
 fn bar_parts(bar_top: f32, bar_h: f32) -> [(f32, f32); 3] {
@@ -1548,15 +1548,15 @@ mod tests {
     }
 
     #[test]
-    fn bar_parts_three_segments_with_2px_gaps() {
-        // 3px cap, 2px gap, body, 2px gap, 3px cap; total = bar_h
+    fn bar_parts_three_segments_with_1px_gaps() {
+        // 3px cap, 1px gap, body, 1px gap, 3px cap; total = bar_h
         let parts = bar_parts(10.0, 73.0);
         assert_eq!(parts[0], (10.0, 3.0));
-        assert_eq!(parts[1], (15.0, 63.0));
+        assert_eq!(parts[1], (14.0, 65.0));
         assert_eq!(parts[2], (80.0, 3.0));
-        // gaps between segments are exactly 2px
-        assert!((parts[1].0 - (parts[0].0 + parts[0].1) - 2.0).abs() < 1e-4);
-        assert!((parts[2].0 - (parts[1].0 + parts[1].1) - 2.0).abs() < 1e-4);
+        // gaps between segments are exactly 1px
+        assert!((parts[1].0 - (parts[0].0 + parts[0].1) - 1.0).abs() < 1e-4);
+        assert!((parts[2].0 - (parts[1].0 + parts[1].1) - 1.0).abs() < 1e-4);
         assert!((parts[2].0 + parts[2].1 - 83.0).abs() < 1e-4);
     }
 

@@ -618,6 +618,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Replaced ticks with `bar_parts()` (3 segments + 2px gaps) and `bar_caps()` (thresholds); draw = top cap, body track + proportional fill, bottom cap; unlit = `track_c`; gaps undrawn. Unit tests `bar_parts_three_segments_with_2px_gaps`, `bar_caps_match_reference_states` (+ existing bar_layout).
 - Verified: clippy clean, tests 8/8, release PASS 4.19 MB; smoke screenshots: empty (0%) 3-segment look in both layouts (numbers hidden/shown); temp screenshot helper fixed for 125% display scaling (not repo code). Owner live test pending.
 
+### 110. Item 11 tweak: cap gap 2px→1px + panel borders surveyed (2026-12-16)
+- Owner asked for 1px cap gap + feasibility of outlines for graph canvas and bars. Survey answered: gap 1px keeping 3px cap; borders = dark ~50% black, 1 physical px crisp-snapped, works at 100%/125%/150% DPI; outline each bar segment; Settings toggle "Panel borders" default ON; canvas + bars only; order gap tweak now → borders next.
+- Code: `BAR_CAP_GAP` 2.0→1.0, test renamed `bar_parts_three_segments_with_1px_gaps` updated (body 65px at 73px bar). Borders recorded as FEATURES item 12 (gear RPM → 13, perf → 14) + PLAN queue updated; no border code yet (next item).
+- Verified: clippy clean, tests 8/8, release PASS 4.19 MB. Owner live test pending for gap look.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

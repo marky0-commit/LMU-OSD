@@ -285,17 +285,24 @@ loading (missing keys = defaults).
       top, bottom = canvas bottom), same width `0.18h`, same gap/position.
       Numbers shown: previous layout restored (bar top `0.18h`, numbers above).
       (b) **3-segment bar** (owner reference 2026-12-16, supersedes the white
-      ticks of §108): each bar = top cap (3px) + 2px show-through gap + main
-      body + 2px gap + bottom cap (3px); fixed px at all presets; gaps are
+      ticks of §108): each bar = top cap (3px) + 1px show-through gap + main
+      body + 1px gap + bottom cap (3px); fixed px at all presets; gaps are
       undrawn (pill/bg shows through). Top cap lights when pedal rounds to
       **100%** (raw ≥ 0.995); bottom cap lights when pedal **used ≥ 1%**
       (raw ≥ 0.005); body fills proportionally; unlit = track color; colors
       follow fill incl. ABS yellow. Caps present in both layouts (numbers ON =
       shorter bars, same style).
-      *(Built 2026-12-16, TASKS §108 + §109 revision: `bar_layout()`,
-      `bar_parts()`, `bar_caps()` + tests; smoke-verified empty-state 3-segment
-      look both layouts; owner live test pending.)*
-- [ ] **12. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
+      *(Built 2026-12-16, TASKS §108 + §109 revision; gap 2px→1px §110:
+      `bar_layout()`, `bar_parts()`, `bar_caps()` + tests; smoke-verified
+      empty-state 3-segment look both layouts; owner live test pending.)*
+- [ ] **12. Panel borders** (owner asked 2026-12-16, surveyed) — thin outline
+      around the **graph canvas** and around **each segment** of the
+      throttle/brake bars (caps + body each boxed; gaps stay clean). Color
+      **dark ~50% black**; **1 physical pixel**, snapped to the device pixel
+      grid so it's crisp at 100%, 125%, 150%… DPI. New Settings checkbox
+      **"Panel borders"** in Display, **default ON** (old configs load → on),
+      live apply, persisted. Canvas + bars only (gear/speed/wheel untouched).
+- [ ] **13. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
       skipped in `_unused3`) + car max RPM (rF2 `mEngineMaxRPM` @532,
       sanity-checked: finite, plausible 1,000–30,000; else **learned
       fallback**: record RPM just before each gear-up, threshold ≈ 0.95× peak,
@@ -304,7 +311,7 @@ loading (missing keys = defaults).
       gear** appears in the warning zone, fills left→right with RPM (solid red
       at top end). No blinking. R stays red, N stays white, disconnected stays
       dim `-`; warning for forward gears only. Layout otherwise unchanged.
-- [ ] **13. Performance pass (target GPU <1% while driving, lower CPU/RAM)** —
+- [ ] **14. Performance pass (target GPU <1% while driving, lower CPU/RAM)** —
       Baseline 2026-12-16: owner sees ~3% GPU driving; measured idle with
       Settings closed ~0%, **idle with Settings open = 1.55s CPU/6s (~26% of
       one core)** — stop continuous repaint of visible Settings when idle.
