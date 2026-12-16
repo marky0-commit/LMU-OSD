@@ -10,7 +10,7 @@ Status: **working — v1.0.0 released 2026-12-14.** `TASKS.md` = history log. `P
 
 ## Next queue (post-v1.0.0, surveyed 2026-12-16 — one feature at a time)
 
-1. **Pedal bars customization** (FEATURES item 11) — "Show pedal %" toggle (default hidden → full-canvas-height bars), static 0%/100% ticks.
+1. **Pedal bars customization** (FEATURES item 11) — built 2026-12-16 (§108): "Show pedal %" toggle default hidden → full-canvas-height bars + 0%/100% ticks; owner test pending.
 2. **Gear RPM shift indicator** (FEATURES item 12) — gear white → red at ~95% max RPM + thin red RPM bar above gear; max RPM from telemetry with learned-upshift fallback.
 3. **Performance pass** (FEATURES item 13) — adaptive fps (30 changing / ~15 steady), fix Settings-open idle repaint (~26% of a core measured), draw cuts, RAM best effort; target GPU <1% driving.
 - Deferred past v1: ABS/TC labels, trace source toggle (only if owner approves later).

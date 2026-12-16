@@ -607,6 +607,12 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Survey answered (all recommended): item 11 bars — "Show pedal %" toggle default hidden, full canvas height same width, static 0%/100% ticks; item 12 gear — car max RPM + learned fallback, red gear + top red bar, ~95% threshold; item 13 perf — adaptive fps (30 changing / ~15 steady), RAM best effort + report floor; order 11 → 12 → 13.
 - Spec recorded in FEATURES.md items 11–13 + PLAN next queue. No code written; build starts item 11 only.
 
+### 108. Item 11 built: pedal bars customization (2026-12-16)
+- Config: `show_pct` key (default 0 = numbers hidden; missing key in old configs loads as hidden), wired through `lib.rs` Config/load/save + `UiSettings`/save_cfg/live-reload/deferred-apply changed checks.
+- Settings: checkbox "Show pedal %" in Display (after Text outline); window still 420×440, all sections fit, no clipping (screenshot verified).
+- Draw: new pure `bar_layout(rect, trace, show_pct)` (unit-tested): hidden = bars span full trace canvas (top = canvas top, bottom = canvas bottom, same 0.18h width/gap/pos); shown = old layout restored. Static white-alpha 0%/100% end ticks (2px horizontal lines) on each bar, drawn over fill so visible at empty/full.
+- Verified: clippy clean, tests 6/6 (new `bar_layout_full_canvas_when_pct_hidden`), release PASS 4.19 MB; smoke screenshots: default hidden (full bars + ticks, no numbers), live config reload to show_pct=1 (old layout + numbers), settings fit; config restored. Owner live test pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

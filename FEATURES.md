@@ -287,6 +287,8 @@ loading (missing keys = defaults).
       (b) **Static 0% / 100% ticks**: one thin horizontal mark at the bottom
       edge and one at the top edge of each bar — scale reference, always
       visible (drawn over fill so visible at 0% and 100%). No letters added.
+      *(Built 2026-12-16, TASKS §108: `show_pct` config key, `bar_layout()`
+      helper + test; smoke-verified both layouts + settings fit; owner test pending.)*
 - [ ] **12. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
       skipped in `_unused3`) + car max RPM (rF2 `mEngineMaxRPM` @532,
       sanity-checked: finite, plausible 1,000–30,000; else **learned

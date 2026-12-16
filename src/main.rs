@@ -563,6 +563,7 @@ impl App {
             opacity: st.opacity_pct,
             bg_dim: st.bg_dim_pct,
             outline: st.outline,
+            show_pct: st.show_pct,
         });
         self.cfg_mtime = std::fs::metadata(lmu_osd::config_path()).and_then(|m| m.modified()).ok();
     }
@@ -584,6 +585,7 @@ struct UiSettings {
     opacity_pct: u32,
     bg_dim_pct: u32,
     outline: bool,
+    show_pct: bool,
     close_requested: bool,
     quit_requested: bool,
 }
@@ -812,6 +814,16 @@ fn txt(p: &egui::Painter, pos: Pos2, s: &str, size: f32, c: Color32, outline: bo
 
 /// Time-based trace x. `span` = elapsed width of the visible range, so the oldest
 /// visible sample maps exactly to the plot left edge (no unused canvas space).
+/// Bar top and height: numbers shown = old layout (number row above); hidden = full trace-canvas height.
+fn bar_layout(rect: Rect, trace: Rect, show_pct: bool) -> (f32, f32) {
+    if show_pct {
+        let top = rect.min.y + rect.height() * 0.18;
+        (top, trace.max.y - top)
+    } else {
+        (trace.min.y, trace.max.y - trace.min.y)
+    }
+}
+
 fn trace_x(t_latest: f32, t: f32, span: f32, plot: Rect) -> f32 {
     let ago = (t_latest - t).max(0.0);
     (plot.max.x - ago / span * plot.width()).clamp(plot.min.x, plot.max.x)
@@ -883,7 +895,8 @@ impl eframe::App for App {
                     || c.autohide != st2.autohide
                     || c.opacity != st2.opacity_pct
                     || c.bg_dim != st2.bg_dim_pct
-                    || c.outline != st2.outline;
+                    || c.outline != st2.outline
+                    || c.show_pct != st2.show_pct;
                 if changed {
                     self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                     let lock_changed = c.locked != st2.locked;
@@ -893,6 +906,7 @@ impl eframe::App for App {
                     st2.opacity_pct = c.opacity;
                     st2.bg_dim_pct = c.bg_dim;
                     st2.outline = c.outline;
+                    st2.show_pct = c.show_pct;
                     st2.scale_idx = c.scale_idx;
                     drop(st2);
                     if lock_changed {
@@ -1124,21 +1138,23 @@ impl eframe::App for App {
                 } else if !connected {
                     txt(p, trace.center(), "WAITING FOR LMU", rect.height() * 0.11, Color32::from_rgb(150, 150, 155), st.outline);
                 }
-                // vertical bars: brake, throttle — thick and close together (numbers only, no letters)
+                // vertical bars: brake, throttle — thick and close together; numbers optional (default off)
                 let bar_w = rect.height() * 0.18;
                 let gap = rect.height() * 0.05;
                 let total = 2.0 * bar_w + gap;
                 let bx0 = trace.max.x + 6.0;
-                let bar_top = rect.min.y + rect.height() * 0.18;
-                let bar_h = trace.max.y - bar_top; // bottom level with trace/graph bottom
+                let (bar_top, bar_h) = bar_layout(rect, trace, st.show_pct);
                 let bars = [
                     (cur.brake, if cur.abs_active { YELLOW } else { RED }),
                     (cur.throttle, GREEN),
                 ];
                 let dim_c = Color32::from_rgb(120, 120, 125);
+                let tick = Stroke::new(2.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 150));
                 for (i, (v, color)) in bars.iter().enumerate() {
                     let x = bx0 + i as f32 * (bar_w + gap);
-                    txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c }, st.outline);
+                    if st.show_pct {
+                        txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c }, st.outline);
+                    }
                     let track = Rect::from_min_size(Pos2::new(x, bar_top), Vec2::new(bar_w, bar_h));
                     p.rect_filled(track, Rounding::ZERO, track_c);
                     let fill_h = v * bar_h;
@@ -1148,6 +1164,10 @@ impl eframe::App for App {
                             Pos2::new(x + bar_w, bar_top + bar_h),
                         );
                         p.rect_filled(fill, Rounding::ZERO, *color);
+                    }
+                    // static 0% / 100% end ticks, drawn over fill so visible when empty or full
+                    for y in [bar_top + 1.0, bar_top + bar_h - 1.0] {
+                        p.line_segment([Pos2::new(x, y), Pos2::new(x + bar_w, y)], tick);
                     }
                 }
 
@@ -1247,6 +1267,7 @@ impl eframe::App for App {
                         ui.label("Background dim");
                         ui.add(egui::Slider::new(&mut st.bg_dim_pct, 0..=90).suffix("%"));
                         ui.checkbox(&mut st.outline, "Text outline (over background)");
+                        ui.checkbox(&mut st.show_pct, "Show pedal %");
                         ui.separator();
                         ui.label(egui::RichText::new("Behavior").strong().size(16.5));
                         ui.checkbox(&mut st.locked, "Locked (click-through)");
@@ -1293,7 +1314,8 @@ impl eframe::App for App {
                 || cur.autohide != self.applied_settings.autohide
                 || cur.opacity_pct != self.applied_settings.opacity_pct
                 || cur.bg_dim_pct != self.applied_settings.bg_dim_pct
-                || cur.outline != self.applied_settings.outline;
+                || cur.outline != self.applied_settings.outline
+                || cur.show_pct != self.applied_settings.show_pct;
             if changed {
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                 if cur.locked != self.applied_settings.locked {
@@ -1386,6 +1408,7 @@ fn main() -> eframe::Result<()> {
                 opacity_pct: cfg.opacity,
                 bg_dim_pct: cfg.bg_dim,
                 outline: cfg.outline,
+                show_pct: cfg.show_pct,
                 close_requested: false,
                 quit_requested: false,
             }, trx, tray_hwnd)))
@@ -1395,7 +1418,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
+    use super::{bar_layout, cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
     use eframe::egui::{pos2, Rect};
 
     #[test]
@@ -1488,5 +1511,20 @@ mod tests {
     #[test]
     fn embedded_logo_decodes_to_tray_icon() {
         assert!(!logo_icon().is_null());
+    }
+
+    #[test]
+    fn bar_layout_full_canvas_when_pct_hidden() {
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(430.0, 100.0));
+        let trace = Rect::from_min_max(pos2(6.0, 6.0), pos2(6.0 + 430.0 * 0.495, 94.0));
+        // numbers hidden: bars match trace canvas top/bottom
+        let (top, h) = bar_layout(rect, trace, false);
+        assert_eq!(top, trace.min.y);
+        assert!((top + h - trace.max.y).abs() < 1e-4);
+        assert!((h - trace.height()).abs() < 1e-4);
+        // numbers shown: old layout restored (number row above the bar)
+        let (top, h) = bar_layout(rect, trace, true);
+        assert_eq!(top, rect.min.y + rect.height() * 0.18);
+        assert!((top + h - trace.max.y).abs() < 1e-4);
     }
 }
