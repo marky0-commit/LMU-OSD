@@ -28,8 +28,8 @@ use lmu_osd::Config;
 use crate::{
     bmp::{rgba_to_premul_bgra, RgbaImage},
     layout::{
-        bar_caps, bar_layout, bar_parts, border_rects, gear_color, trace_steps, trace_x, RectF, Rgba,
-        DIM_C, GREEN, PILL_C, RED, SUB_C, TRACK_C, WHITE, YELLOW,
+        bar_caps, bar_layout, bar_parts, border_rects, display_speed, gear_color, trace_steps,
+        trace_x, RectF, Rgba, DIM_C, GREEN, PILL_C, RED, SUB_C, TRACK_C, WHITE, YELLOW,
     },
     telemetry::{effective_max_rpm, effective_steer_range, shift_fill, steering_rad, Sample},
 };
@@ -285,9 +285,10 @@ impl Renderer {
                 }
             }
         };
+        let (speed_val, speed_unit) = display_speed(cur.speed_kph, cfg.mph);
         let lay_gear = self.text_layout(h * 0.40, gear_s);
-        let lay_speed = self.text_layout(h * 0.21, &format!("{}", cur.speed_kph.round() as i32));
-        let lay_unit = self.text_layout(h * 0.09, "km/h");
+        let lay_speed = self.text_layout(h * 0.21, &format!("{speed_val}"));
+        let lay_unit = self.text_layout(h * 0.09, speed_unit);
 
         let rt = self.rt.as_ref().unwrap().clone();
         let brush = self.brush.as_ref().unwrap().clone();

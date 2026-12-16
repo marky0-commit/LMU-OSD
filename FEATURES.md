@@ -381,12 +381,13 @@ with missing keys defaulted.
       - Angle math: `rot = steering * (effective_range * 0.5).to_radians()` +
         unit tests (`sane_steer_range`, `effective_steer_range`, `steering_rad`).
       **Perf impact:** zero (same 1,888 B read, same single `SetTransform` +
-      `DrawBitmap`). *(Built 2026-12-16, TASKS §122; owner live LMU test pending.)*
-- [ ] **20. Speed unit toggle (`km/h` ↔ `mph`)** —
+      `DrawBitmap`). *(Built 2026-12-16, TASKS §122; owner checked: works fine.)*
+- [x] **20. Speed unit toggle (`km/h` ↔ `mph`)** —
       New config key `mph=0/1` (default `0` = `km/h`), Settings checkbox
       **"Speed in mph"** in Display. Converts displayed speed (`kph * 0.621371`)
       and swaps unit label `"km/h"` ↔ `"mph"` (cached in DirectWrite layout
       cache). **Perf impact:** zero (1 multiply per frame, same draw calls).
+      *(Built 2026-12-16, TASKS §123; owner live test pending.)*
 - [ ] **21. Filtered vs unfiltered trace toggle** —
       Expose `filtered_throttle` (`f64` @420) and `filtered_brake` (`f64` @428)
       from existing `Vehicle` padding (`_unused5`, compile-asserted offsets).

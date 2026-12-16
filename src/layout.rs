@@ -85,6 +85,15 @@ pub fn bar_caps(v: f32) -> (bool, bool) {
     (v >= 0.995, v >= 0.005)
 }
 
+/// Displayed speed integer + unit label (`km/h` or `mph`).
+pub fn display_speed(kph: f32, mph: bool) -> (i32, &'static str) {
+    if mph {
+        ((kph * 0.621_371).round() as i32, "mph")
+    } else {
+        (kph.round() as i32, "km/h")
+    }
+}
+
 /// Gear color: R red, N white, forward gears white normally / red in the warning zone.
 pub fn gear_color(connected: bool, gear: i32, warning: bool) -> Rgba {
     if !connected {
@@ -221,6 +230,15 @@ mod tests {
         assert_eq!(trace_steps(1.5), 2);
         assert_eq!(trace_steps(2.0), 2);
         assert_eq!(trace_steps(2.5), 4);
+    }
+
+    #[test]
+    fn speed_conversion_kph_and_mph() {
+        assert_eq!(display_speed(0.0, false), (0, "km/h"));
+        assert_eq!(display_speed(0.0, true), (0, "mph"));
+        assert_eq!(display_speed(100.0, false), (100, "km/h"));
+        assert_eq!(display_speed(100.0, true), (62, "mph"));
+        assert_eq!(display_speed(300.0, true), (186, "mph"));
     }
 
     #[test]

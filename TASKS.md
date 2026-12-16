@@ -686,7 +686,12 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - `src/telemetry.rs`: exposed `unfiltered_steering` (`f64` @404) and `physical_steering_range` (`f32` @692, `mPhysicalSteeringWheelRange`) with compile-time offset asserts; switched `Sample.steering` from `filtered_steering` to raw `unfiltered_steering`; added `sane_steer_range` (`180..=1080`), `effective_steer_range`, `steering_rad`, and unit test `steering_range_auto_and_fallback_math`.
 - `src/lib.rs`, `src/main.rs`, `src/settings.rs`: added `steer_deg` config key (default `540`, `180..=900`, old configs default `540`) + "Steering lock fallback" slider in Settings Display + live config reload.
 - `src/render.rs`: replaced hardcoded `cur.steering * 2.2` with `steering_rad(cur.steering, effective_steer_range(cur.steer_range_deg, cfg.steer_deg))`.
-- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 17/17 pass, `cargo build --release` PASS (494 KB); isolated smoke verified Settings fits cleanly (481×660 at 125% DPI). Owner live LMU steering check pending before item 20.
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 17/17 pass, `cargo build --release` PASS (494 KB); isolated smoke verified Settings fits cleanly (481×660 at 125% DPI). Owner checked: works fine.
+
+### 123. Item 20 built: `km/h` ↔ `mph` speed unit toggle (2026-12-16)
+- `src/lib.rs`, `src/main.rs`, `src/settings.rs`: added `mph` config key (`mph=0/1`, default `0`, old configs default `km/h`), "Speed in mph" checkbox in Settings Display, and live config reload.
+- `src/layout.rs`, `src/render.rs`: added `display_speed(kph, mph)` (`× 0.621371` rounded + `"km/h"`/`"mph"` cached in DirectWrite layout cache) + unit test `speed_conversion_kph_and_mph`.
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 18/18 pass, `cargo build --release` PASS (495 KB). Owner live test pending before item 21.
 
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
