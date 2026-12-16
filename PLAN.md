@@ -8,14 +8,11 @@ Status: **working — v1.0.0 released 2026-12-14.** `TASKS.md` = history log. `P
 - Settings window opens with the overlay and reopens from tray → Settings (always on top, focused): size / locked / auto-hide / opacity / background dim. Custom `bg.bmp` (whole pill) + `wheel.bmp` skins, live reload. Tray menu: Show/Hide, Settings, Quit. Single exe total.
 - Portable config beside the exe (`lmu-osd-config.txt`; pre-rename `lmu-overlay-config.txt` still loads and migrates). Single-instance. Auto-hide off-track (draw-nothing, window never moves).
 
-## Next queue (priority order)
+## Next queue (post-v1.0.0, surveyed 2026-12-16 — one feature at a time)
 
-1. **Settings guide + outline toggle** (FEATURES item 6) — build, polish, owner-test.
-2. **Settings organization pass** (FEATURES item 7) — build, polish, owner-test.
-3. **Rename to LMU-OSD + minimal logo** (FEATURES item 8) — build, polish, owner-test.
-4. **Cleanup pass** (FEATURES item 9) — remove redundant/useless code + stale docs, full verification, nothing breaks.
-5. **Final perf numbers** (owner in LMU): CPU/GPU/RAM driving vs PRIORITIES budgets.
-6. **Release v1.0.0** (done 2026-12-14): version bumped to `1.0.0`, tag `v1.0.0`, GitHub release with the single exe.
+1. **Pedal bars customization** (FEATURES item 11) — "Show pedal %" toggle (default hidden → full-canvas-height bars), static 0%/100% ticks.
+2. **Gear RPM shift indicator** (FEATURES item 12) — gear white → red at ~95% max RPM + thin red RPM bar above gear; max RPM from telemetry with learned-upshift fallback.
+3. **Performance pass** (FEATURES item 13) — adaptive fps (30 changing / ~15 steady), fix Settings-open idle repaint (~26% of a core measured), draw cuts, RAM best effort; target GPU <1% driving.
 - Deferred past v1: ABS/TC labels, trace source toggle (only if owner approves later).
 
 ## Known limits (accepted)

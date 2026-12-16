@@ -271,6 +271,43 @@ GitHub release). Item 10 (perf fix) already built.
       *(Built 2026-12-14, TASKS §86: idle closed-Settings CPU 1.234s→0.016s
       per 10s locally; owner Task Manager driving check pending.)*
 
+### Post-v1.0.0 update list (owner-directed, surveyed 2026-12-16)
+
+Owner answers locked in survey (all recommended options). Order 11 → 12 → 13,
+one at a time (owner rule). Work still obeys `PRIORITIES.md` (perf budgets, no
+heavy deps, exe < 5 MB, never stretch, never crash). Existing configs must keep
+loading (missing keys = defaults).
+
+- [ ] **11. Pedal bars customization** —
+      (a) Settings checkbox **"Show pedal %"** in Display (new config key,
+      default **hidden**; missing key in old configs = hidden). Numbers hidden:
+      brake/throttle bars span the **full trace-canvas height** (top = canvas
+      top, bottom = canvas bottom), same width `0.18h`, same gap/position.
+      Numbers shown: previous layout restored (bar top `0.18h`, numbers above).
+      (b) **Static 0% / 100% ticks**: one thin horizontal mark at the bottom
+      edge and one at the top edge of each bar — scale reference, always
+      visible (drawn over fill so visible at 0% and 100%). No letters added.
+- [ ] **12. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
+      skipped in `_unused3`) + car max RPM (rF2 `mEngineMaxRPM` @532,
+      sanity-checked: finite, plausible 1,000–30,000; else **learned
+      fallback**: record RPM just before each gear-up, threshold ≈ 0.95× peak,
+      no warning until first upshift). Forward gears **white** normally (was
+      yellow), turn **RED** at **~95%** of max RPM; a **thin red bar above the
+      gear** appears in the warning zone, fills left→right with RPM (solid red
+      at top end). No blinking. R stays red, N stays white, disconnected stays
+      dim `-`; warning for forward gears only. Layout otherwise unchanged.
+- [ ] **13. Performance pass (target GPU <1% while driving, lower CPU/RAM)** —
+      Baseline 2026-12-16: owner sees ~3% GPU driving; measured idle with
+      Settings closed ~0%, **idle with Settings open = 1.55s CPU/6s (~26% of
+      one core)** — stop continuous repaint of visible Settings when idle.
+      **Adaptive fps** (owner-approved): 30fps while throttle/brake/steer/gear/
+      speed/abs change, ~15fps when steady; hidden unchanged (~0%). Draw-cost
+      cuts (tessellation/allocs, trace points if needed) without visible
+      regression. RAM **best-effort** (font atlas/textures/buffers trimmed;
+      report honest floor — working set measured 113 MB, most is GL
+      driver/shared). Report before/after numbers; honest floor if DWM
+      compositing keeps GPU ≥1%.
+
 ### Settings integration — possible? (owner asked 2026-12-14)
 
 Yes. Settings already hosts sliders/checkboxes, so:

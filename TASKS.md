@@ -602,6 +602,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 ### 106. Screenshot added to README (2026-12-14)
 - Owner dropped in-game capture at `assets\screenshot.png` (722×270): pill with anime bg, live trace, gear 1 / 15 km/h, custom wheel. Embedded as README Screenshot section (after status). Committed on main post-tag (release v1.0.0 tag unchanged; GitHub renders current README).
 
+### 107. Post-v1.0.0 feature survey: bars, gear RPM, perf (2026-12-16, no code)
+- Owner asked for 3 feature groups + survey first, no code. Read source: bars/gap constants (`main.rs` 1127–1152), gear colors (currently forward gear YELLOW, R RED, N white), RPM already in struct (`_unused3` @356 = mEngineRPM f64; car max RPM rF2 `mEngineMaxRPM` @532), perf baseline measured locally: Settings-open idle 1.547s CPU/6s (~26% of one core — new finding), working set 113 MB / private 222 MB idle.
+- Survey answered (all recommended): item 11 bars — "Show pedal %" toggle default hidden, full canvas height same width, static 0%/100% ticks; item 12 gear — car max RPM + learned fallback, red gear + top red bar, ~95% threshold; item 13 perf — adaptive fps (30 changing / ~15 steady), RAM best effort + report floor; order 11 → 12 → 13.
+- Spec recorded in FEATURES.md items 11–13 + PLAN next queue. No code written; build starts item 11 only.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
