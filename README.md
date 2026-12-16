@@ -22,7 +22,8 @@ Status: **v1.0.0 released 2026-12-14**.
   SDK spin-lock; graceful waiting state when LMU is not running.
 - Built-in settings window + system-tray icon/menu (Show/Hide, Settings,
   Quit): size, locked/click-through, auto-hide off-track, opacity,
-  background dim, text outline, pedal % numbers toggle (off = full-height
+  background dim, text outline, panel borders (thin dark outline around the
+  trace canvas and each bar segment), pedal % numbers toggle (off = full-height
   bars; caps mark 1%-used / 100%). Changes apply instantly. Single exe — no separate settings app.
 - Portable config: `lmu-osd-config.txt` stored beside the exe. Optional
   custom wheel image: drop a 32-bit BMP named `wheel.bmp` beside the exe

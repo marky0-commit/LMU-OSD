@@ -13,11 +13,12 @@ pub struct Config {
     pub bg_dim: u32,
     pub outline: bool,
     pub show_pct: bool,
+    pub borders: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { pos: None, locked: true, scale_idx: 1, autohide: true, opacity: 100, bg_dim: 60, outline: true, show_pct: false }
+        Self { pos: None, locked: true, scale_idx: 1, autohide: true, opacity: 100, bg_dim: 60, outline: true, show_pct: false, borders: true }
     }
 }
 
@@ -50,6 +51,7 @@ pub fn load_config() -> Config {
                 "bg_dim" => if let Ok(o) = v.parse::<u32>() { cfg.bg_dim = o.clamp(0, 90); },
                 "outline" => cfg.outline = v == "1",
                 "show_pct" => cfg.show_pct = v == "1",
+                "borders" => cfg.borders = v == "1",
                 _ => {}
             }
         }
@@ -66,8 +68,8 @@ pub fn save_config(cfg: &Config) {
     let _ = std::fs::write(
         path,
         format!(
-            "x={}\ny={}\nlocked={}\nscale={}\nautohide={}\nopacity={}\nbg_dim={}\noutline={}\nshow_pct={}\n",
-            p.x, p.y, cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8
+            "x={}\ny={}\nlocked={}\nscale={}\nautohide={}\nopacity={}\nbg_dim={}\noutline={}\nshow_pct={}\nborders={}\n",
+            p.x, p.y, cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8, cfg.borders as u8
         ),
     );
 }

@@ -564,6 +564,7 @@ impl App {
             bg_dim: st.bg_dim_pct,
             outline: st.outline,
             show_pct: st.show_pct,
+            borders: st.borders,
         });
         self.cfg_mtime = std::fs::metadata(lmu_osd::config_path()).and_then(|m| m.modified()).ok();
     }
@@ -586,6 +587,7 @@ struct UiSettings {
     bg_dim_pct: u32,
     outline: bool,
     show_pct: bool,
+    borders: bool,
     close_requested: bool,
     quit_requested: bool,
 }
@@ -850,6 +852,28 @@ fn bar_caps(v: f32) -> (bool, bool) {
     (v >= 0.995, v >= 0.005)
 }
 
+/// Four 1-physical-px strips outlining `r`, edges snapped outward to the device pixel grid:
+/// covers fractional fill edges and stays crisp at 100/125/150% DPI.
+fn border_rects(r: Rect, ppp: f32) -> [Rect; 4] {
+    let floor = |v: f32| (v * ppp).floor() / ppp;
+    let ceil = |v: f32| (v * ppp).ceil() / ppp;
+    let (x0, y0, x1, y1) = (floor(r.min.x), floor(r.min.y), ceil(r.max.x), ceil(r.max.y));
+    let t = 1.0 / ppp;
+    let (w, h) = ((x1 - x0).max(t), (y1 - y0).max(t));
+    [
+        Rect::from_min_size(Pos2::new(x0, y0), Vec2::new(w, t)),
+        Rect::from_min_size(Pos2::new(x0, y1 - t), Vec2::new(w, t)),
+        Rect::from_min_size(Pos2::new(x0, y0), Vec2::new(t, h)),
+        Rect::from_min_size(Pos2::new(x1 - t, y0), Vec2::new(t, h)),
+    ]
+}
+
+fn draw_border(p: &egui::Painter, r: Rect, ppp: f32, c: Color32) {
+    for s in border_rects(r, ppp) {
+        p.rect_filled(s, Rounding::ZERO, c);
+    }
+}
+
 fn trace_x(t_latest: f32, t: f32, span: f32, plot: Rect) -> f32 {
     let ago = (t_latest - t).max(0.0);
     (plot.max.x - ago / span * plot.width()).clamp(plot.min.x, plot.max.x)
@@ -922,7 +946,8 @@ impl eframe::App for App {
                     || c.opacity != st2.opacity_pct
                     || c.bg_dim != st2.bg_dim_pct
                     || c.outline != st2.outline
-                    || c.show_pct != st2.show_pct;
+                    || c.show_pct != st2.show_pct
+                    || c.borders != st2.borders;
                 if changed {
                     self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                     let lock_changed = c.locked != st2.locked;
@@ -933,6 +958,7 @@ impl eframe::App for App {
                     st2.bg_dim_pct = c.bg_dim;
                     st2.outline = c.outline;
                     st2.show_pct = c.show_pct;
+                    st2.borders = c.borders;
                     st2.scale_idx = c.scale_idx;
                     drop(st2);
                     if lock_changed {
@@ -1082,6 +1108,8 @@ impl eframe::App for App {
 
                 // layout: trace | B/T vertical bars | gear+speed | wheel icon
                 let cy = rect.center().y;
+                let ppp = ctx.pixels_per_point();
+                let border_c = Color32::from_black_alpha(128);
                 let trace = Rect::from_min_max(
                     Pos2::new(rect.min.x + 6.0, rect.min.y + 6.0),
                     Pos2::new(rect.min.x + 6.0 + rect.width() * 0.495, rect.max.y - 6.0),
@@ -1164,6 +1192,9 @@ impl eframe::App for App {
                 } else if !connected {
                     txt(p, trace.center(), "WAITING FOR LMU", rect.height() * 0.11, Color32::from_rgb(150, 150, 155), st.outline);
                 }
+                if st.borders {
+                    draw_border(p, trace, ppp, border_c);
+                }
                 // vertical bars: brake, throttle — thick and close together; numbers optional (default off)
                 let bar_w = rect.height() * 0.18;
                 let gap = rect.height() * 0.05;
@@ -1175,7 +1206,7 @@ impl eframe::App for App {
                     (cur.throttle, GREEN),
                 ];
                 let dim_c = Color32::from_rgb(120, 120, 125);
-                let parts = bar_parts(bar_top, bar_h, ctx.pixels_per_point());
+                let parts = bar_parts(bar_top, bar_h, ppp);
                 for (i, (v, color)) in bars.iter().enumerate() {
                     let x = bx0 + i as f32 * (bar_w + gap);
                     if st.show_pct {
@@ -1194,6 +1225,11 @@ impl eframe::App for App {
                         seg((by + bh - fill_h, fill_h), *color);
                     }
                     seg(parts[2], if bottom_lit { *color } else { track_c });
+                    if st.borders {
+                        for (y, h) in parts {
+                            draw_border(p, Rect::from_min_size(Pos2::new(x, y), Vec2::new(bar_w, h)), ppp, border_c);
+                        }
+                    }
                 }
 
                 // gear + speed (horizontal, right of bars)
@@ -1293,6 +1329,7 @@ impl eframe::App for App {
                         ui.add(egui::Slider::new(&mut st.bg_dim_pct, 0..=90).suffix("%"));
                         ui.checkbox(&mut st.outline, "Text outline (over background)");
                         ui.checkbox(&mut st.show_pct, "Show pedal %");
+                        ui.checkbox(&mut st.borders, "Panel borders");
                         ui.separator();
                         ui.label(egui::RichText::new("Behavior").strong().size(16.5));
                         ui.checkbox(&mut st.locked, "Locked (click-through)");
@@ -1340,7 +1377,8 @@ impl eframe::App for App {
                 || cur.opacity_pct != self.applied_settings.opacity_pct
                 || cur.bg_dim_pct != self.applied_settings.bg_dim_pct
                 || cur.outline != self.applied_settings.outline
-                || cur.show_pct != self.applied_settings.show_pct;
+                || cur.show_pct != self.applied_settings.show_pct
+                || cur.borders != self.applied_settings.borders;
             if changed {
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
                 if cur.locked != self.applied_settings.locked {
@@ -1434,6 +1472,7 @@ fn main() -> eframe::Result<()> {
                 bg_dim_pct: cfg.bg_dim,
                 outline: cfg.outline,
                 show_pct: cfg.show_pct,
+                borders: cfg.borders,
                 close_requested: false,
                 quit_requested: false,
             }, trx, tray_hwnd)))
@@ -1443,7 +1482,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{bar_caps, bar_layout, bar_parts, cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
+    use super::{bar_caps, bar_layout, bar_parts, border_rects, cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
     use eframe::egui::{pos2, Rect};
 
     #[test]
@@ -1586,6 +1625,26 @@ mod tests {
         assert_eq!(bot_px - (body_px + body_h_px), 1.0);
         assert_eq!(top_cap_px, 4.0); // round(3 * 1.25)
         assert_eq!(bot_cap_px, 4.0);
+    }
+
+    #[test]
+    fn border_strips_are_one_physical_pixel_snapped() {
+        // fractional fill edges at 125%: 7.5..217.5 physical
+        let r = Rect::from_min_max(pos2(6.0, 6.0), pos2(174.0, 94.0));
+        let ppp = 1.25;
+        let strips = border_rects(r, ppp);
+        for s in strips {
+            let th = s.width().min(s.height());
+            assert!((th * ppp - 1.0).abs() < 1e-4, "strip thickness not 1 physical px");
+            for v in [s.min.x, s.min.y, s.max.x, s.max.y] {
+                assert!((v * ppp - (v * ppp).round()).abs() < 1e-4, "edge {v} not pixel-snapped");
+            }
+        }
+        // outward snap covers fractional fill edges (no sliver of fill outside the border)
+        assert!(strips[0].min.y <= r.min.y + 1e-4);
+        assert!(strips[1].max.y >= r.max.y - 1e-4);
+        assert!(strips[2].min.x <= r.min.x + 1e-4);
+        assert!(strips[3].max.x >= r.max.x - 1e-4);
     }
 
     #[test]

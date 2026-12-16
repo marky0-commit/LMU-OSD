@@ -303,6 +303,10 @@ loading (missing keys = defaults).
       grid so it's crisp at 100%, 125%, 150%… DPI. New Settings checkbox
       **"Panel borders"** in Display, **default ON** (old configs load → on),
       live apply, persisted. Canvas + bars only (gear/speed/wheel untouched).
+      *(Built 2026-12-16, TASKS §112: `borders` config key default on;
+      `border_rects()` + `draw_border()` 1-physical-px strips snapped outward
+      to the device pixel grid + test; Settings checkbox; smoke-verified
+      borders on/off + live reload at 125% DPI; owner live test pending.)*
 - [ ] **13. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
       skipped in `_unused3`) + car max RPM (rF2 `mEngineMaxRPM` @532,
       sanity-checked: finite, plausible 1,000–30,000; else **learned

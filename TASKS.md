@@ -628,6 +628,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Fix: `bar_parts(bar_top, bar_h, ppp)` now snaps segment edges/caps/gap to physical pixel grid (cap = round(3×ppp), gap = max(1, round(1×ppp)), body = remainder). At 125%: cap 4 / gap 1 / body 100 / gap 1 / cap 4 physical px; at 100%: 3 / 1 / 80 / 1 / 3. New test `bar_parts_snap_to_physical_pixels_at_125_dpi`.
 - Verified: clippy clean, tests 9/9, release PASS; live probe re-measured gaps = 1 physical row top and bottom (symmetric). Owner recheck pending.
 
+### 112. Item 12 built: panel borders (2026-12-16)
+- Config: `borders` key (default 1 = on; old configs without key load on), wired through `lib.rs` Config/load/save + `UiSettings`/save_cfg/live-reload/deferred-apply changed checks; Settings checkbox "Panel borders" in Display after "Show pedal %" (fits, verified screenshot). README features updated.
+- Draw: `border_rects(r, ppp)` = 4 strips of 1 physical px, edges snapped outward to device pixel grid (floor min, ceil max, thickness = 1/ppp) so fractional edges stay crisp at 100/125/150% DPI and cover fill slivers; `draw_border()` fills them with `Color32::from_black_alpha(128)` (~50% black). Applied to trace canvas (drawn after trace/text) and to each bar segment (top cap, body, bottom cap) in both layouts; gaps stay undrawn.
+- Verified: clippy clean, tests 10/10 (new `border_strips_are_one_physical_pixel_snapped`), release PASS 4.19 MB; smoke at 125% DPI isolated probe: on/off diff confirms 1-physical-row/col borders (trace over track 44→22, over pill 17→8; bar red 231→115) with gaps untouched, live reload `borders=0` works, old 9-line config saved `borders=1`. Owner live test pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
