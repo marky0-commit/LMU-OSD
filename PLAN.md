@@ -13,7 +13,7 @@ Status: **v2.0.0 native Win32 + Direct2D rewrite complete and verified live in L
 - v2.0.0 released 2026-12-16 (`https://github.com/marky0-commit/LMU-OSD/releases/tag/v2.0.0`).
 1. **Fix steering wheel sync** (FEATURES item 19, done 2026-12-16 §122, owner checked) — raw `unfiltered_steering` (@404) + auto per-car `mPhysicalSteeringWheelRange` (@692, `180–1080°`) with `steer_deg` fallback (`540°`, Settings slider).
 2. **Speed unit toggle (`km/h` ↔ `mph`)** (FEATURES item 20, built 2026-12-16 §123, owner test pending) — `mph=0/1` (default `0`), Settings checkbox, 1 multiply + cached label.
-3. **Filtered vs unfiltered trace toggle** (FEATURES item 21) — `filtered=0/1` (default `0`), reads existing `Vehicle` @420/@428, shows TC/ABS-applied vs raw pedals.
+3. **Filtered vs unfiltered trace toggle** (FEATURES item 21, built 2026-12-16 §124, owner test pending) — `filtered=0/1` (default `0`), reads existing `Vehicle` @420/@428, shows TC/ABS-applied vs raw pedals.
 4. **FFB clip dot** (FEATURES item 22) — reads existing `Vehicle` @452 (`steering_shaft_torque`), tiny red dot near wheel on clip.
 5. **Settings polish** (FEATURES item 23) — Win32 dark mode + "Reset position" button (Settings-only, zero driving cost).
 - Deferred: TC/ABS badges, clutch bar (only if owner asks later).

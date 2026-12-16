@@ -388,13 +388,14 @@ with missing keys defaulted.
       and swaps unit label `"km/h"` ↔ `"mph"` (cached in DirectWrite layout
       cache). **Perf impact:** zero (1 multiply per frame, same draw calls).
       *(Built 2026-12-16, TASKS §123; owner live test pending.)*
-- [ ] **21. Filtered vs unfiltered trace toggle** —
+- [x] **21. Filtered vs unfiltered trace toggle** —
       Expose `filtered_throttle` (`f64` @420) and `filtered_brake` (`f64` @428)
       from existing `Vehicle` padding (`_unused5`, compile-asserted offsets).
       New config key `filtered=0/1` (default `0` = unfiltered driver input),
       Settings checkbox **"Filtered trace (TC/ABS)"** in Display. Switches
       trace/bar source between raw driver pedals and TC/ABS-applied pedals.
       **Perf impact:** zero (same 1,888 B struct copy, same trace draw path).
+      *(Built 2026-12-16, TASKS §124; owner live test pending.)*
 - [ ] **22. FFB clip indicator dot** —
       Expose `steering_shaft_torque` (`f64` @452, compile-asserted) from
       existing `Vehicle` padding (`_unused6a`). Small red dot beside the

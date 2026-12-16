@@ -52,6 +52,7 @@ const ID_QUIT: i32 = 213;
 const ID_STEER_LBL: i32 = 214;
 const ID_STEER_SLD: i32 = 215;
 const ID_MPH: i32 = 216;
+const ID_FILTERED: i32 = 217;
 
 struct SettingsState {
     pill_hwnd: HWND,
@@ -109,6 +110,7 @@ unsafe extern "system" fn settings_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
                 ID_SHOW_PCT => st.cfg.lock().unwrap().show_pct = checked(ID_SHOW_PCT),
                 ID_BORDERS => st.cfg.lock().unwrap().borders = checked(ID_BORDERS),
                 ID_MPH => st.cfg.lock().unwrap().mph = checked(ID_MPH),
+                ID_FILTERED => st.cfg.lock().unwrap().filtered = checked(ID_FILTERED),
                 ID_LOCKED => st.cfg.lock().unwrap().locked = checked(ID_LOCKED),
                 ID_AUTOHIDE => st.cfg.lock().unwrap().autohide = checked(ID_AUTOHIDE),
                 ID_QUIT => {
@@ -204,7 +206,7 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
         let dpi = GetDpiForWindow(hwnd).max(96);
         let s = |v: i32| -> i32 { (v * dpi as i32 + 48) / 96 };
 
-        let mut wr = RECT { left: 0, top: 0, right: s(370), bottom: s(514) };
+        let mut wr = RECT { left: 0, top: 0, right: s(370), bottom: s(538) };
         let _ = AdjustWindowRectExForDpi(&mut wr, style, false, WS_EX_TOPMOST, dpi);
         let _ = windows::Win32::UI::WindowsAndMessaging::SetWindowPos(
             hwnd,
@@ -275,6 +277,8 @@ pub fn create_settings_window(pill_hwnd: HWND, cfg: Arc<Mutex<Config>>) -> HWND 
         add(w!("BUTTON"), "Panel borders", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_BORDERS, font_body);
         y += 24;
         add(w!("BUTTON"), "Speed in mph", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_MPH, font_body);
+        y += 24;
+        add(w!("BUTTON"), "Filtered trace (TC/ABS)", BS_AUTOCHECKBOX as u32 | WS_TABSTOP.0, 16, y, 330, 22, ID_FILTERED, font_body);
         y += 32;
 
         add(w!("STATIC"), "Behavior", 0, 16, y, 330, 20, 0, font_bold);
@@ -334,6 +338,7 @@ pub fn sync_controls(hwnd: HWND, cfg: &Config) {
         set_chk(ID_SHOW_PCT, cfg.show_pct);
         set_chk(ID_BORDERS, cfg.borders);
         set_chk(ID_MPH, cfg.mph);
+        set_chk(ID_FILTERED, cfg.filtered);
         set_chk(ID_LOCKED, cfg.locked);
         set_chk(ID_AUTOHIDE, cfg.autohide);
         if let Ok(h) = GetDlgItem(hwnd, ID_OPACITY_SLD) {

@@ -253,13 +253,14 @@ impl Renderer {
         } else {
             None
         };
+        let (cur_thr, cur_brk) = cur.pedals(cfg.filtered);
         let lay_pct_b = if cfg.show_pct {
-            self.text_layout(h * 0.09, &format!("{}", (cur.brake * 100.0).round() as i32))
+            self.text_layout(h * 0.09, &format!("{}", (cur_brk * 100.0).round() as i32))
         } else {
             None
         };
         let lay_pct_t = if cfg.show_pct {
-            self.text_layout(h * 0.09, &format!("{}", (cur.throttle * 100.0).round() as i32))
+            self.text_layout(h * 0.09, &format!("{}", (cur_thr * 100.0).round() as i32))
         } else {
             None
         };
@@ -345,28 +346,17 @@ impl Renderer {
                 self.sm_thr.clear();
                 self.sm_brk.clear();
                 for i in first..history.len() {
+                    let (ti, bi) = history[i].pedals(cfg.filtered);
                     if i == 0 || i == last_smooth {
-                        self.sm_thr.push(history[i].throttle);
-                        self.sm_brk.push(history[i].brake);
+                        self.sm_thr.push(ti);
+                        self.sm_brk.push(bi);
                     } else {
-                        let a = i.saturating_sub(2);
-                        let e = (i + 2).min(last_smooth);
-                        self.sm_thr.push(
-                            (history[a].throttle
-                                + 4.0 * history[i - 1].throttle
-                                + 6.0 * history[i].throttle
-                                + 4.0 * history[i + 1].throttle
-                                + history[e].throttle)
-                                / 16.0,
-                        );
-                        self.sm_brk.push(
-                            (history[a].brake
-                                + 4.0 * history[i - 1].brake
-                                + 6.0 * history[i].brake
-                                + 4.0 * history[i + 1].brake
-                                + history[e].brake)
-                                / 16.0,
-                        );
+                        let (ta, ba) = history[i.saturating_sub(2)].pedals(cfg.filtered);
+                        let (tp, bp) = history[i - 1].pedals(cfg.filtered);
+                        let (tn, bn) = history[i + 1].pedals(cfg.filtered);
+                        let (te, be) = history[(i + 2).min(last_smooth)].pedals(cfg.filtered);
+                        self.sm_thr.push((ta + 4.0 * tp + 6.0 * ti + 4.0 * tn + te) / 16.0);
+                        self.sm_brk.push((ba + 4.0 * bp + 6.0 * bi + 4.0 * bn + be) / 16.0);
                     }
                 }
                 let sm_thr = &self.sm_thr;
@@ -453,8 +443,8 @@ impl Renderer {
             let bx0 = trace.x1 + 6.0;
             let (bar_top, bar_h) = bar_layout(rect, trace, cfg.show_pct);
             let bars = [
-                (cur.brake, if cur.abs_active { YELLOW } else { RED }),
-                (cur.throttle, GREEN),
+                (cur_brk, if cur.abs_active { YELLOW } else { RED }),
+                (cur_thr, GREEN),
             ];
             let parts = bar_parts(bar_top, bar_h, ppp);
             let pct_lays = [&lay_pct_b, &lay_pct_t];

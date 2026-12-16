@@ -48,7 +48,9 @@ struct Vehicle {
     unfiltered_brake: f64,        // 396
     unfiltered_steering: f64,     // 404: raw driver steering -1..1 (zero game-filter lag)
     unfiltered_clutch: f64,       // 412: torn-read sanity check only
-    _unused5: [u8; 24],           // 420..444 (filtered throttle, brake, steering)
+    filtered_throttle: f64,       // 420: TC-applied throttle 0..1
+    filtered_brake: f64,          // 428: ABS-applied brake 0..1
+    _unused5: [u8; 8],            // 436..444 (filtered steering)
     _unused6a: [u8; 88],          // 444..532 (filtered clutch, shaft torque, wheels)
     engine_max_rpm: f64,          // 532: rF2 mEngineMaxRPM
     _unused6b: [u8; 152],         // 540..692
@@ -66,6 +68,8 @@ const _: () = assert!(offset_of!(Vehicle, unfiltered_throttle) == 388);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_brake) == 396);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_steering) == 404);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_clutch) == 412);
+const _: () = assert!(offset_of!(Vehicle, filtered_throttle) == 420);
+const _: () = assert!(offset_of!(Vehicle, filtered_brake) == 428);
 const _: () = assert!(offset_of!(Vehicle, engine_max_rpm) == 532);
 const _: () = assert!(offset_of!(Vehicle, physical_steering_range) == 692);
 const _: () = assert!(offset_of!(Vehicle, abs_active) == 746);
@@ -75,6 +79,8 @@ const _: () = assert!(std::mem::size_of::<Vehicle>() == VEHICLE_SIZE);
 pub struct Sample {
     pub throttle: f32,
     pub brake: f32,
+    pub filtered_throttle: f32,
+    pub filtered_brake: f32,
     pub steering: f32,
     pub steer_range_deg: f32, // sanitized car lock-to-lock deg; 0 = missing (use config fallback)
     pub abs_active: bool,
@@ -84,6 +90,13 @@ pub struct Sample {
     pub max_rpm: f32, // sanitized telemetry max RPM; 0 = missing/invalid (learned fallback)
     pub elapsed_bits: u64,
     pub t: f32, // game elapsed seconds, trace x-axis
+}
+
+impl Sample {
+    /// Active (throttle, brake) pair: raw driver input or TC/ABS-filtered pedals.
+    pub fn pedals(&self, filtered: bool) -> (f32, f32) {
+        if filtered { (self.filtered_throttle, self.filtered_brake) } else { (self.throttle, self.brake) }
+    }
 }
 
 #[derive(Default)]
@@ -148,6 +161,8 @@ pub fn steering_rad(steering: f32, range_deg: f32) -> f32 {
 pub fn telemetry_changed(a: &Sample, b: &Sample) -> bool {
     (a.throttle - b.throttle).abs() > 0.002
         || (a.brake - b.brake).abs() > 0.002
+        || (a.filtered_throttle - b.filtered_throttle).abs() > 0.002
+        || (a.filtered_brake - b.filtered_brake).abs() > 0.002
         || (a.steering - b.steering).abs() > 0.002
         || (a.steer_range_deg - b.steer_range_deg).abs() > 0.5
         || a.gear != b.gear
@@ -310,21 +325,31 @@ pub fn reader(shared: Arc<Mutex<Shared>>, pill_hwnd: &'static AtomicIsize) {
                     let et = v.elapsed;
                     let lv = v.local_vel;
                     none_streak = 0;
-                    let (ut, ub, uc, us, gr) = (v.unfiltered_throttle, v.unfiltered_brake, v.unfiltered_clutch, v.unfiltered_steering, v.gear);
+                    let (ut, ub, uc, us, ft, fb, gr) = (
+                        v.unfiltered_throttle,
+                        v.unfiltered_brake,
+                        v.unfiltered_clutch,
+                        v.unfiltered_steering,
+                        v.filtered_throttle,
+                        v.filtered_brake,
+                        v.gear,
+                    );
                     let valid = (-0.1..=1.1).contains(&ut)
                         && (-0.1..=1.1).contains(&ub)
                         && (-0.1..=1.1).contains(&uc)
                         && (-1.1..=1.1).contains(&us)
+                        && (-0.1..=1.1).contains(&ft)
+                        && (-0.1..=1.1).contains(&fb)
                         && (-1..=15).contains(&gr)
                         && et.is_finite()
                         && et >= 0.0;
                     if valid {
-                        // shortcut: unfiltered pedals = driver input trace; filtered_* are TC/ABS-applied values.
-                        // upgrade: add toggle to trace filtered instead.
                         let s = Sample {
-                            throttle: pedal(v.unfiltered_throttle),
-                            brake: pedal(v.unfiltered_brake),
-                            steering: steer(v.unfiltered_steering),
+                            throttle: pedal(ut),
+                            brake: pedal(ub),
+                            filtered_throttle: pedal(ft),
+                            filtered_brake: pedal(fb),
+                            steering: steer(us),
                             steer_range_deg: sane_steer_range(v.physical_steering_range),
                             abs_active: v.abs_active != 0,
                             gear: v.gear,
@@ -451,6 +476,13 @@ mod tests {
         // full lock (+1.0) at 540 deg = +270 deg = 1.5*PI rad
         assert!((steering_rad(1.0, 540.0) - 270.0f32.to_radians()).abs() < 1e-5);
         assert!((steering_rad(-0.5, 360.0) - (-90.0f32).to_radians()).abs() < 1e-5);
+    }
+
+    #[test]
+    fn sample_pedals_selects_filtered_or_unfiltered() {
+        let s = Sample { throttle: 1.0, brake: 0.9, filtered_throttle: 0.6, filtered_brake: 0.7, ..Default::default() };
+        assert_eq!(s.pedals(false), (1.0, 0.9));
+        assert_eq!(s.pedals(true), (0.6, 0.7));
     }
 
     #[test]

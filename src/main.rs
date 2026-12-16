@@ -259,7 +259,8 @@ impl AppState {
                     || c.show_pct != cur.show_pct
                     || c.borders != cur.borders
                     || c.steer_deg != cur.steer_deg
-                    || c.mph != cur.mph;
+                    || c.mph != cur.mph
+                    || c.filtered != cur.filtered;
                 if changed {
                     let scale_changed = c.scale_idx != cur.scale_idx;
                     cur.locked = c.locked;
@@ -272,6 +273,7 @@ impl AppState {
                     cur.borders = c.borders;
                     cur.steer_deg = c.steer_deg;
                     cur.mph = c.mph;
+                    cur.filtered = c.filtered;
                     self.applied_cfg = *cur;
                     let snapshot = *cur;
                     drop(cur);
