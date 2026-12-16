@@ -15,6 +15,7 @@ pub struct Config {
     pub steer_deg: u32,
     pub mph: bool,
     pub filtered: bool,
+    pub ffb_clip: bool,
 }
 
 impl Default for Config {
@@ -32,6 +33,7 @@ impl Default for Config {
             steer_deg: 540,
             mph: false,
             filtered: false,
+            ffb_clip: true,
         }
     }
 }
@@ -74,6 +76,7 @@ pub fn load_config() -> Config {
                 "steer_deg" => if let Ok(d) = v.parse::<u32>() { cfg.steer_deg = d.clamp(180, 900); },
                 "mph" => cfg.mph = v == "1",
                 "filtered" => cfg.filtered = v == "1",
+                "ffb_clip" => cfg.ffb_clip = v == "1",
                 _ => {}
             }
         }
@@ -90,8 +93,8 @@ pub fn save_config(cfg: &Config) {
     let _ = std::fs::write(
         path,
         format!(
-            "x={}\ny={}\nlocked={}\nscale={}\nautohide={}\nopacity={}\nbg_dim={}\noutline={}\nshow_pct={}\nborders={}\nsteer_deg={}\nmph={}\nfiltered={}\n",
-            p[0], p[1], cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8, cfg.borders as u8, cfg.steer_deg, cfg.mph as u8, cfg.filtered as u8
+            "x={}\ny={}\nlocked={}\nscale={}\nautohide={}\nopacity={}\nbg_dim={}\noutline={}\nshow_pct={}\nborders={}\nsteer_deg={}\nmph={}\nfiltered={}\nffb_clip={}\n",
+            p[0], p[1], cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8, cfg.borders as u8, cfg.steer_deg, cfg.mph as u8, cfg.filtered as u8, cfg.ffb_clip as u8
         ),
     );
 }

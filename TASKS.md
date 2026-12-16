@@ -698,6 +698,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - `src/lib.rs`, `src/main.rs`, `src/settings.rs`, `src/render.rs`: added `filtered=0/1` config key (default `0` = raw driver pedals), "Filtered trace (TC/ABS)" checkbox in Settings Display, live reload, and switched trace + bars + `%` numbers to `pedals(cfg.filtered)`.
 - Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 19/19 pass, `cargo build --release` PASS (495.5 KB). Owner live test pending before item 22.
 
+### 125. Item 22 built: FFB clip indicator dot (2026-12-17)
+- `src/telemetry.rs`: exposed `steering_shaft_torque` (`f64` @452, compile-asserted); added `is_ffb_clipping(torque_nm)` (`|torque| >= 12.0 Nm`) + unit test `ffb_clip_detects_high_torque`; wired into `Sample.ffb_clipping` and `telemetry_changed`.
+- `src/lib.rs`, `src/main.rs`, `src/settings.rs`, `src/render.rs`: added `ffb_clip=0/1` config key (default `1`, old configs default `1`), "FFB clip dot" checkbox in Settings Display, live reload, and tiny red `FillEllipse` at top-right of wheel only while clipping.
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 20/20 pass, `cargo build --release` PASS (496 KB). Owner live test pending before item 23.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

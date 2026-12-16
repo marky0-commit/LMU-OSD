@@ -51,7 +51,9 @@ struct Vehicle {
     filtered_throttle: f64,       // 420: TC-applied throttle 0..1
     filtered_brake: f64,          // 428: ABS-applied brake 0..1
     _unused5: [u8; 8],            // 436..444 (filtered steering)
-    _unused6a: [u8; 88],          // 444..532 (filtered clutch, shaft torque, wheels)
+    _unused6a: [u8; 8],           // 444..452 (filtered clutch)
+    steering_shaft_torque: f64,   // 452: steering shaft torque (Nm)
+    _unused6a2: [u8; 72],         // 460..532 (wheels/misc)
     engine_max_rpm: f64,          // 532: rF2 mEngineMaxRPM
     _unused6b: [u8; 152],         // 540..692
     physical_steering_range: f32, // 692: rF2 mPhysicalSteeringWheelRange (deg; 0 on some GT3)
@@ -70,6 +72,7 @@ const _: () = assert!(offset_of!(Vehicle, unfiltered_steering) == 404);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_clutch) == 412);
 const _: () = assert!(offset_of!(Vehicle, filtered_throttle) == 420);
 const _: () = assert!(offset_of!(Vehicle, filtered_brake) == 428);
+const _: () = assert!(offset_of!(Vehicle, steering_shaft_torque) == 452);
 const _: () = assert!(offset_of!(Vehicle, engine_max_rpm) == 532);
 const _: () = assert!(offset_of!(Vehicle, physical_steering_range) == 692);
 const _: () = assert!(offset_of!(Vehicle, abs_active) == 746);
@@ -83,6 +86,7 @@ pub struct Sample {
     pub filtered_brake: f32,
     pub steering: f32,
     pub steer_range_deg: f32, // sanitized car lock-to-lock deg; 0 = missing (use config fallback)
+    pub ffb_clipping: bool,   // |steering_shaft_torque| >= 12 Nm
     pub abs_active: bool,
     pub gear: i32,
     pub speed_kph: f32,
@@ -156,6 +160,11 @@ pub fn steering_rad(steering: f32, range_deg: f32) -> f32 {
     steering * (range_deg * 0.5).to_radians()
 }
 
+/// FFB clipping threshold (Nm): flags heavy torque saturation near/above 12 Nm.
+pub fn is_ffb_clipping(torque_nm: f64) -> bool {
+    torque_nm.is_finite() && torque_nm.abs() >= 12.0
+}
+
 /// Adaptive repaint: 30fps only while visible telemetry changes; steady = 15fps.
 /// Epsilons ignore sub-pixel/format noise so a parked car settles. RPM included for the shift bar.
 pub fn telemetry_changed(a: &Sample, b: &Sample) -> bool {
@@ -165,6 +174,7 @@ pub fn telemetry_changed(a: &Sample, b: &Sample) -> bool {
         || (a.filtered_brake - b.filtered_brake).abs() > 0.002
         || (a.steering - b.steering).abs() > 0.002
         || (a.steer_range_deg - b.steer_range_deg).abs() > 0.5
+        || a.ffb_clipping != b.ffb_clipping
         || a.gear != b.gear
         || (a.speed_kph - b.speed_kph).abs() > 0.05
         || a.abs_active != b.abs_active
@@ -351,6 +361,7 @@ pub fn reader(shared: Arc<Mutex<Shared>>, pill_hwnd: &'static AtomicIsize) {
                             filtered_brake: pedal(fb),
                             steering: steer(us),
                             steer_range_deg: sane_steer_range(v.physical_steering_range),
+                            ffb_clipping: is_ffb_clipping(v.steering_shaft_torque),
                             abs_active: v.abs_active != 0,
                             gear: v.gear,
                             rpm: if v.engine_rpm.is_finite() { v.engine_rpm.clamp(0.0, 40_000.0) as f32 } else { 0.0 },
@@ -483,6 +494,17 @@ mod tests {
         let s = Sample { throttle: 1.0, brake: 0.9, filtered_throttle: 0.6, filtered_brake: 0.7, ..Default::default() };
         assert_eq!(s.pedals(false), (1.0, 0.9));
         assert_eq!(s.pedals(true), (0.6, 0.7));
+    }
+
+    #[test]
+    fn ffb_clip_detects_high_torque() {
+        assert!(!is_ffb_clipping(0.0));
+        assert!(!is_ffb_clipping(11.9));
+        assert!(!is_ffb_clipping(-11.9));
+        assert!(is_ffb_clipping(12.0));
+        assert!(is_ffb_clipping(-12.5));
+        assert!(!is_ffb_clipping(f64::NAN));
+        assert!(!is_ffb_clipping(f64::INFINITY));
     }
 
     #[test]

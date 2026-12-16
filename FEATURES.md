@@ -396,14 +396,13 @@ with missing keys defaulted.
       trace/bar source between raw driver pedals and TC/ABS-applied pedals.
       **Perf impact:** zero (same 1,888 B struct copy, same trace draw path).
       *(Built 2026-12-16, TASKS §124; owner live test pending.)*
-- [ ] **22. FFB clip indicator dot** —
+- [x] **22. FFB clip indicator dot** —
       Expose `steering_shaft_torque` (`f64` @452, compile-asserted) from
-      existing `Vehicle` padding (`_unused6a`). Small red dot beside the
-      steering wheel when `|torque|` clips near/above saturation threshold
-      (e.g. `≥ 98%` of car/peak torque or fixed threshold — finalize exact
-      threshold before build). Optional toggle `ffb_clip=0/1` (default `1`) if
-      wanted. **Perf impact:** zero (one tiny `FillEllipse`/`FillRectangle`
-      only while clipping; no extra bars or buffers).
+      existing `Vehicle` padding (`_unused6a`). Small red dot at top-right of
+      steering wheel when `|torque| >= 12.0 Nm`. Toggle `ffb_clip=0/1`
+      (default `1`, Settings checkbox **"FFB clip dot"**). **Perf impact:**
+      zero (one tiny `FillEllipse` only while clipping; no extra bars/buffers).
+      *(Built 2026-12-17, TASKS §125; owner live test pending.)*
 - [ ] **23. Settings polish (dark mode + Reset position)** —
       (a) Dark mode on the native Win32 Settings window
       (`DwmSetWindowAttribute` `DWMWA_USE_IMMERSIVE_DARK_MODE` + dark brush/
