@@ -669,6 +669,10 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Phase 4 cleanup: deleted unused `assets/logo.rgba` (replaced by multi-size `assets/logo.ico`), bumped `Cargo.toml` to `2.0.0`, aligned `README.md`, `PLAN.md`, `FEATURES.md`, `REWRITE_PLAN.md`.
 - Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test --all-targets` 16/16 pass, `cargo build --release` PASS (~490 KB). Merged `v2-d2d` → `main` and pushed `origin/main` (no tag/release yet — awaiting explicit owner go).
 
+### 119. v2.0.0 GitHub release published (2026-12-16)
+- Owner approved release. Tagged `v2.0.0` on `7b62afb`, pushed tag, created GitHub release with `target\release\lmu-osd.exe` (492 KB) attached: https://github.com/marky0-commit/LMU-OSD/releases/tag/v2.0.0.
+- Updated `README.md` / `PLAN.md` status to released.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

@@ -6,7 +6,7 @@ Ultra-lightweight, standalone Windows desktop telemetry overlay for
 **Le Mans Ultimate** (`LMU_Data` shared memory), written in Rust with
 native **Win32 + Direct2D + DirectWrite** (`windows` crate). No WebView, no OpenGL, no heavy dependencies.
 
-Status: **v2.0.0 built 2026-12-16** (native Win32 + Direct2D rewrite; v1.0.0 released 2026-12-14).
+Status: **v2.0.0 released 2026-12-16** (native Win32 + Direct2D rewrite; v1.0.0 released 2026-12-14).
 
 ## Screenshot
 

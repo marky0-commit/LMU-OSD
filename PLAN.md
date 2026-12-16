@@ -10,7 +10,7 @@ Status: **v2.0.0 native Win32 + Direct2D rewrite complete and verified live in L
 
 ## Next
 
-- Tag / publish GitHub release `v2.0.0` when owner explicitly says go.
+- v2.0.0 released 2026-12-16 (`https://github.com/marky0-commit/LMU-OSD/releases/tag/v2.0.0`).
 - Deferred past v2.0: ABS/TC labels, trace source toggle (only if owner approves later).
 
 ## Known limits (accepted)
