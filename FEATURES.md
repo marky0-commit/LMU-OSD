@@ -284,11 +284,17 @@ loading (missing keys = defaults).
       brake/throttle bars span the **full trace-canvas height** (top = canvas
       top, bottom = canvas bottom), same width `0.18h`, same gap/position.
       Numbers shown: previous layout restored (bar top `0.18h`, numbers above).
-      (b) **Static 0% / 100% ticks**: one thin horizontal mark at the bottom
-      edge and one at the top edge of each bar — scale reference, always
-      visible (drawn over fill so visible at 0% and 100%). No letters added.
-      *(Built 2026-12-16, TASKS §108: `show_pct` config key, `bar_layout()`
-      helper + test; smoke-verified both layouts + settings fit; owner test pending.)*
+      (b) **3-segment bar** (owner reference 2026-12-16, supersedes the white
+      ticks of §108): each bar = top cap (3px) + 2px show-through gap + main
+      body + 2px gap + bottom cap (3px); fixed px at all presets; gaps are
+      undrawn (pill/bg shows through). Top cap lights when pedal rounds to
+      **100%** (raw ≥ 0.995); bottom cap lights when pedal **used ≥ 1%**
+      (raw ≥ 0.005); body fills proportionally; unlit = track color; colors
+      follow fill incl. ABS yellow. Caps present in both layouts (numbers ON =
+      shorter bars, same style).
+      *(Built 2026-12-16, TASKS §108 + §109 revision: `bar_layout()`,
+      `bar_parts()`, `bar_caps()` + tests; smoke-verified empty-state 3-segment
+      look both layouts; owner live test pending.)*
 - [ ] **12. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
       skipped in `_unused3`) + car max RPM (rF2 `mEngineMaxRPM` @532,
       sanity-checked: finite, plausible 1,000–30,000; else **learned

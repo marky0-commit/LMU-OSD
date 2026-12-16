@@ -613,6 +613,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Draw: new pure `bar_layout(rect, trace, show_pct)` (unit-tested): hidden = bars span full trace canvas (top = canvas top, bottom = canvas bottom, same 0.18h width/gap/pos); shown = old layout restored. Static white-alpha 0%/100% end ticks (2px horizontal lines) on each bar, drawn over fill so visible at empty/full.
 - Verified: clippy clean, tests 6/6 (new `bar_layout_full_canvas_when_pct_hidden`), release PASS 4.19 MB; smoke screenshots: default hidden (full bars + ticks, no numbers), live config reload to show_pct=1 (old layout + numbers), settings fit; config restored. Owner live test pending.
 
+### 109. Item 11 revision: 3-segment cap bars (2026-12-16)
+- Owner rejected white ticks (§108) with reference image: bar = top cap (100% indicator) + main body + bottom cap (1%-used indicator). Survey confirmed: top cap lights when rounded % = 100 (raw ≥ 0.995), bottom cap rounded ≥ 1% (raw ≥ 0.005), cap 3px / gap 2px fixed px, show-through gaps, caps in both layouts, colors follow fill incl. ABS yellow.
+- Replaced ticks with `bar_parts()` (3 segments + 2px gaps) and `bar_caps()` (thresholds); draw = top cap, body track + proportional fill, bottom cap; unlit = `track_c`; gaps undrawn. Unit tests `bar_parts_three_segments_with_2px_gaps`, `bar_caps_match_reference_states` (+ existing bar_layout).
+- Verified: clippy clean, tests 8/8, release PASS 4.19 MB; smoke screenshots: empty (0%) 3-segment look in both layouts (numbers hidden/shown); temp screenshot helper fixed for 125% display scaling (not repo code). Owner live test pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

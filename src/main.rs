@@ -824,6 +824,26 @@ fn bar_layout(rect: Rect, trace: Rect, show_pct: bool) -> (f32, f32) {
     }
 }
 
+const BAR_CAP_H: f32 = 3.0;
+const BAR_CAP_GAP: f32 = 2.0;
+
+/// Three stacked segments (top cap, main body, bottom cap) with show-through gaps between them.
+fn bar_parts(bar_top: f32, bar_h: f32) -> [(f32, f32); 3] {
+    let body_top = bar_top + BAR_CAP_H + BAR_CAP_GAP;
+    let body_h = (bar_h - 2.0 * (BAR_CAP_H + BAR_CAP_GAP)).max(0.0);
+    [
+        (bar_top, BAR_CAP_H),
+        (body_top, body_h),
+        (bar_top + bar_h - BAR_CAP_H, BAR_CAP_H),
+    ]
+}
+
+/// Cap indicators: top lights when pedal is full (rounded 100% = raw >= 99.5%),
+/// bottom lights when pedal is used (rounded >= 1% = raw >= 0.5%).
+fn bar_caps(v: f32) -> (bool, bool) {
+    (v >= 0.995, v >= 0.005)
+}
+
 fn trace_x(t_latest: f32, t: f32, span: f32, plot: Rect) -> f32 {
     let ago = (t_latest - t).max(0.0);
     (plot.max.x - ago / span * plot.width()).clamp(plot.min.x, plot.max.x)
@@ -1149,26 +1169,25 @@ impl eframe::App for App {
                     (cur.throttle, GREEN),
                 ];
                 let dim_c = Color32::from_rgb(120, 120, 125);
-                let tick = Stroke::new(2.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 150));
+                let parts = bar_parts(bar_top, bar_h);
                 for (i, (v, color)) in bars.iter().enumerate() {
                     let x = bx0 + i as f32 * (bar_w + gap);
                     if st.show_pct {
                         txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c }, st.outline);
                     }
-                    let track = Rect::from_min_size(Pos2::new(x, bar_top), Vec2::new(bar_w, bar_h));
-                    p.rect_filled(track, Rounding::ZERO, track_c);
-                    let fill_h = v * bar_h;
+                    let seg = |(y, h): (f32, f32), c: Color32| {
+                        p.rect_filled(Rect::from_min_size(Pos2::new(x, y), Vec2::new(bar_w, h)), Rounding::ZERO, c);
+                    };
+                    // 3 segments, gaps stay undrawn (show-through): caps are indicators, body is proportional fill
+                    let (top_lit, bottom_lit) = bar_caps(*v);
+                    seg(parts[0], if top_lit { *color } else { track_c });
+                    let (by, bh) = parts[1];
+                    seg(parts[1], track_c);
+                    let fill_h = *v * bh;
                     if fill_h > 0.5 {
-                        let fill = Rect::from_min_max(
-                            Pos2::new(x, bar_top + bar_h - fill_h),
-                            Pos2::new(x + bar_w, bar_top + bar_h),
-                        );
-                        p.rect_filled(fill, Rounding::ZERO, *color);
+                        seg((by + bh - fill_h, fill_h), *color);
                     }
-                    // static 0% / 100% end ticks, drawn over fill so visible when empty or full
-                    for y in [bar_top + 1.0, bar_top + bar_h - 1.0] {
-                        p.line_segment([Pos2::new(x, y), Pos2::new(x + bar_w, y)], tick);
-                    }
+                    seg(parts[2], if bottom_lit { *color } else { track_c });
                 }
 
                 // gear + speed (horizontal, right of bars)
@@ -1418,7 +1437,7 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{bar_layout, cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
+    use super::{bar_caps, bar_layout, bar_parts, cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
     use eframe::egui::{pos2, Rect};
 
     #[test]
@@ -1526,5 +1545,31 @@ mod tests {
         let (top, h) = bar_layout(rect, trace, true);
         assert_eq!(top, rect.min.y + rect.height() * 0.18);
         assert!((top + h - trace.max.y).abs() < 1e-4);
+    }
+
+    #[test]
+    fn bar_parts_three_segments_with_2px_gaps() {
+        // 3px cap, 2px gap, body, 2px gap, 3px cap; total = bar_h
+        let parts = bar_parts(10.0, 73.0);
+        assert_eq!(parts[0], (10.0, 3.0));
+        assert_eq!(parts[1], (15.0, 63.0));
+        assert_eq!(parts[2], (80.0, 3.0));
+        // gaps between segments are exactly 2px
+        assert!((parts[1].0 - (parts[0].0 + parts[0].1) - 2.0).abs() < 1e-4);
+        assert!((parts[2].0 - (parts[1].0 + parts[1].1) - 2.0).abs() < 1e-4);
+        assert!((parts[2].0 + parts[2].1 - 83.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn bar_caps_match_reference_states() {
+        // none / 1% / 50% / 100%
+        assert_eq!(bar_caps(0.0), (false, false));
+        assert_eq!(bar_caps(0.004), (false, false));
+        assert_eq!(bar_caps(0.005), (false, true));
+        assert_eq!(bar_caps(0.01), (false, true));
+        assert_eq!(bar_caps(0.5), (false, true));
+        assert_eq!(bar_caps(0.994), (false, true));
+        assert_eq!(bar_caps(0.995), (true, true));
+        assert_eq!(bar_caps(1.0), (true, true));
     }
 }
