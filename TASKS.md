@@ -638,6 +638,12 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Code: `BAR_CAP_H` 3.0→4.0; removed `BAR_CAP_GAP` const, `gap_px = 1.0` (exactly 1 physical px at every DPI, including 150% where round(1×1.5) was 2). Tests updated: `bar_parts_three_segments_with_1px_gaps` (4px cap / 63px body at 73px bar), `bar_parts_snap_to_physical_pixels_at_any_dpi` (loops 100/125/150/200%: snapped edges, cap round(4×ppp), gaps exactly 1 physical px).
 - Verified: clippy clean, tests 10/10, release PASS 4.19 MB; live probe at 125% with borders on: top cap rows = border, 3px fill, border (5 physical px), gap 1 row bg, body; bottom symmetric (border, 1 row gap, border, 3px fill, border). Owner live test pending.
 
+### 114. Item 13 built: gear RPM shift indicator (2026-12-16)
+- Struct: `Vehicle` now exposes `engine_rpm` @356 (f64) + `engine_max_rpm` @532 (rF2 mEngineMaxRPM) with compile-time offset asserts; padding split (`_unused3` 24B, `_unused6a` 88B, `_unused6b` 206B), size still VEHICLE_SIZE. `Sample` gains `rpm` (finite clamp 0..40k) + `max_rpm` (sanitized telemetry max, 0 = missing); `Shared` gains `learned_peak_rpm`.
+- Logic (pure, unit-tested): `sane_max_rpm` (finite, 1,000–30,000); `update_learned_peak` records RPM just before each forward-gear upshift (prev gear ≥1, gear increases, rpm > 0), max across session; `effective_max_rpm` = telemetry max else learned peak; `shift_fill` warns forward gears only at ≥95% (returns bar fill = rpm/max clamped 0..1); `gear_color` = forward white normally / RED on warning, R RED, N white, disconnected dim `-`. Reader clears learned peak on session restart and disconnect.
+- Draw: forward gear normal color changed yellow→white; warning = gear RED + thin bar above gear (w = 0.06w, h = max(0.035h, 2px), centered on gear, y = cy−0.285h): dark track + RED fill left→right with RPM (full solid red at max), only drawn in warning zone; no blinking. No new settings/config keys.
+- Tests: 13/13 (new `shift_indicator_threshold_and_sanity`, `learned_peak_records_rpm_before_forward_upshift`, `gear_colors_follow_shift_warning`). Clippy clean, release PASS 4.19 MB; smoke: idle render unchanged (no bar, gear dim/N white). Owner live driving test pending (cannot simulate shared memory).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

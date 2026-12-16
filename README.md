@@ -16,8 +16,10 @@ Status: **v1.0.0 released 2026-12-14**.
 
 - Compact horizontal HUD pill (frameless, transparent, always-on-top,
   click-through): scrolling throttle/brake trace (brake turns yellow while
-  ABS is actively intervening), brake / throttle bars, gear + speed,
-  steering-wheel icon.
+  ABS is actively intervening), brake / throttle bars, gear + speed
+  (forward gears white, turn red with a thin RPM shift bar above near max
+  RPM — uses car max RPM from telemetry, or learned from your upshifts as
+  fallback), steering-wheel icon.
 - Reads `LMU_Data` shared memory in a background thread at 60Hz under the
   SDK spin-lock; graceful waiting state when LMU is not running.
 - Built-in settings window + system-tray icon/menu (Show/Hide, Settings,

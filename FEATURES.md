@@ -320,6 +320,13 @@ loading (missing keys = defaults).
       gear** appears in the warning zone, fills left→right with RPM (solid red
       at top end). No blinking. R stays red, N stays white, disconnected stays
       dim `-`; warning for forward gears only. Layout otherwise unchanged.
+      *(Built 2026-12-16, TASKS §114: `engine_rpm` @356 + `engine_max_rpm` @532
+      with offset asserts; `sane_max_rpm()`, `update_learned_peak()`,
+      `effective_max_rpm()`, `shift_fill()`, `gear_color()` + tests; reader
+      tracks learned upshift peak per session and resets on restart/disconnect;
+      draw = forward gear white→red + thin red-over-track RPM bar above gear,
+      95% threshold, fill = rpm/max. Smoke: idle render unchanged, no bar for
+      N/disconnected; live driving test pending.)*
 - [ ] **14. Performance pass (target GPU <1% while driving, lower CPU/RAM)** —
       Baseline 2026-12-16: owner sees ~3% GPU driving; measured idle with
       Settings closed ~0%, **idle with Settings open = 1.55s CPU/6s (~26% of

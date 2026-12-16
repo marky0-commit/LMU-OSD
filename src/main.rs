@@ -206,14 +206,17 @@ struct Vehicle {
     local_vel: [f64; 3],      // 184
     _unused2: [u8; 144],      // 208..352 (accel, ori, rot)
     gear: i32,                // 352: -1 R, 0 N, 1.. forward
-    _unused3: [u8; 32],       // 356..388 (rpm, temps, clutch_rpm)
+    engine_rpm: f64,          // 356: mEngineRPM
+    _unused3: [u8; 24],       // 364..388 (temps, clutch_rpm)
     unfiltered_throttle: f64, // 388
     unfiltered_brake: f64,    // 396
     _unused4: [u8; 8],        // 404..412 (unfiltered steering)
     unfiltered_clutch: f64,   // 412: torn-read sanity check only
     _unused5: [u8; 16],       // 420..436 (filtered throttle, brake)
     filtered_steering: f64,   // 436
-    _unused6: [u8; 302],      // 444..746 (filtered clutch, shaft torque)
+    _unused6a: [u8; 88],      // 444..532 (filtered clutch, shaft torque, wheels)
+    engine_max_rpm: f64,      // 532: rF2 mEngineMaxRPM
+    _unused6b: [u8; 206],     // 540..746
     abs_active: u8,           // 746
     _unused7: [u8; 1_141],    // 747..1888
 }
@@ -221,10 +224,12 @@ struct Vehicle {
 const _: () = assert!(offset_of!(Vehicle, elapsed) == 12);
 const _: () = assert!(offset_of!(Vehicle, local_vel) == 184);
 const _: () = assert!(offset_of!(Vehicle, gear) == 352);
+const _: () = assert!(offset_of!(Vehicle, engine_rpm) == 356);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_throttle) == 388);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_brake) == 396);
 const _: () = assert!(offset_of!(Vehicle, unfiltered_clutch) == 412);
 const _: () = assert!(offset_of!(Vehicle, filtered_steering) == 436);
+const _: () = assert!(offset_of!(Vehicle, engine_max_rpm) == 532);
 const _: () = assert!(offset_of!(Vehicle, abs_active) == 746);
 const _: () = assert!(std::mem::size_of::<Vehicle>() == VEHICLE_SIZE);
 
@@ -236,6 +241,8 @@ struct Sample {
     abs_active: bool,
     gear: i32,
     speed_kph: f32,
+    rpm: f32,
+    max_rpm: f32, // sanitized telemetry max RPM; 0 = missing/invalid (learned fallback)
     elapsed_bits: u64,
     t: f32, // game elapsed seconds, trace x-axis
 }
@@ -245,6 +252,7 @@ struct Shared {
     history: VecDeque<Sample>,
     latest: Option<Sample>,
     connected: bool,
+    learned_peak_rpm: f32, // max RPM seen just before a forward upshift; 0 = none yet
 }
 
 fn pedal(v: f64) -> f32 {
@@ -433,6 +441,8 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
                         steering: steer(v.filtered_steering),
                         abs_active: v.abs_active != 0,
                         gear: v.gear,
+                        rpm: if v.engine_rpm.is_finite() { v.engine_rpm.clamp(0.0, 40_000.0) as f32 } else { 0.0 },
+                        max_rpm: sane_max_rpm(v.engine_max_rpm),
                         elapsed_bits: bits,
                         t: if et.is_finite() { et as f32 } else { 0.0 },
                         speed_kph: {
@@ -446,7 +456,10 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
                     if last_elapsed != Some(bits) {
                         if last_elapsed.map(f64::from_bits).is_some_and(|p| et < p) {
                             g.history.clear(); // session restarted: elapsed went backwards
+                            g.learned_peak_rpm = 0.0;
                         }
+                        let peak = update_learned_peak(g.learned_peak_rpm, g.history.back(), &s);
+                        g.learned_peak_rpm = peak;
                         last_elapsed = Some(bits);
                         g.history.push_back(s);
                         if g.history.len() > HISTORY {
@@ -478,6 +491,7 @@ fn reader(shared: Arc<Mutex<Shared>>, ctx: egui::Context) {
             g.connected = false;
             g.latest = None;
             g.history.clear();
+            g.learned_peak_rpm = 0.0;
         }
         last_elapsed = None;
     }
@@ -489,6 +503,7 @@ const GREEN: Color32 = Color32::from_rgb(46, 204, 113);
 const RED: Color32 = Color32::from_rgb(231, 76, 60);
 const YELLOW: Color32 = Color32::from_rgb(241, 196, 15);
 const TRACK_C: Color32 = Color32::from_rgb(44, 44, 48);
+const DIM_C: Color32 = Color32::from_rgb(120, 120, 125);
 
 struct App {
     shared: Arc<Mutex<Shared>>,
@@ -851,6 +866,44 @@ fn bar_caps(v: f32) -> (bool, bool) {
     (v >= 0.995, v >= 0.005)
 }
 
+/// Car max RPM from telemetry: finite and plausible (1,000-30,000); else 0 = unknown.
+fn sane_max_rpm(v: f64) -> f32 {
+    if v.is_finite() && (1_000.0..=30_000.0).contains(&v) { v as f32 } else { 0.0 }
+}
+
+/// Learned fallback: record RPM just before each forward-gear upshift; peak = shift RPM.
+fn update_learned_peak(peak: f32, prev: Option<&Sample>, cur: &Sample) -> f32 {
+    match prev {
+        Some(p) if p.gear >= 1 && cur.gear > p.gear && p.rpm > 0.0 => peak.max(p.rpm),
+        _ => peak,
+    }
+}
+
+/// Effective max RPM: telemetry value if valid, else learned shift-RPM peak (0 = no warning yet).
+fn effective_max_rpm(car_max: f32, learned_peak: f32) -> f32 {
+    if car_max > 0.0 { car_max } else { learned_peak.max(0.0) }
+}
+
+/// Warning zone: forward gears only, >= 95% of max RPM; returns RPM bar fill fraction (0..1).
+fn shift_fill(connected: bool, gear: i32, rpm: f32, max_rpm: f32) -> Option<f32> {
+    if !connected || gear < 1 || max_rpm <= 0.0 || !rpm.is_finite() {
+        return None;
+    }
+    let frac = rpm / max_rpm;
+    (frac >= 0.95).then(|| frac.clamp(0.0, 1.0))
+}
+
+/// Gear color: R red, N white, forward gears white normally / red in the warning zone.
+fn gear_color(connected: bool, gear: i32, warning: bool) -> Color32 {
+    if !connected {
+        DIM_C
+    } else if gear == -1 || (gear >= 1 && warning) {
+        RED
+    } else {
+        Color32::WHITE
+    }
+}
+
 /// Four 1-physical-px strips outlining `r`, edges snapped outward to the device pixel grid:
 /// covers fractional fill edges and stays crisp at 100/125/150% DPI.
 fn border_rects(r: Rect, ppp: f32) -> [Rect; 4] {
@@ -897,9 +950,9 @@ impl eframe::App for App {
                 }
             }
         }
-        let (history, latest, connected) = {
+        let (history, latest, connected, learned_peak) = {
             let g = self.shared.lock().unwrap();
-            (g.history.iter().copied().collect::<Vec<_>>(), g.latest, g.connected)
+            (g.history.iter().copied().collect::<Vec<_>>(), g.latest, g.connected, g.learned_peak_rpm)
         };
         let st = *self.settings.lock().unwrap();
         while let Ok(ev) = self.tray_rx.try_recv() {
@@ -1204,12 +1257,11 @@ impl eframe::App for App {
                     (cur.brake, if cur.abs_active { YELLOW } else { RED }),
                     (cur.throttle, GREEN),
                 ];
-                let dim_c = Color32::from_rgb(120, 120, 125);
                 let parts = bar_parts(bar_top, bar_h, ppp);
                 for (i, (v, color)) in bars.iter().enumerate() {
                     let x = bx0 + i as f32 * (bar_w + gap);
                     if st.show_pct {
-                        txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { dim_c }, st.outline);
+                        txt(p, Pos2::new(x + bar_w / 2.0, bar_top - rect.height() * 0.09), &format!("{}", (v * 100.0).round() as i32), rect.height() * 0.09, if connected { Color32::WHITE } else { DIM_C }, st.outline);
                     }
                     let seg = |(y, h): (f32, f32), c: Color32| {
                         p.rect_filled(Rect::from_min_size(Pos2::new(x, y), Vec2::new(bar_w, h)), Rounding::ZERO, c);
@@ -1232,7 +1284,7 @@ impl eframe::App for App {
                 }
 
                 // gear + speed (horizontal, right of bars)
-                let top_c = if connected { Color32::WHITE } else { dim_c };
+                let top_c = if connected { Color32::WHITE } else { DIM_C };
                 let gear_s: String = if !connected {
                     "-".into()
                 } else {
@@ -1242,17 +1294,20 @@ impl eframe::App for App {
                         g => g.to_string(),
                     }
                 };
-                let gear_c = if !connected {
-                    dim_c
-                } else {
-                    match cur.gear {
-                        -1 => RED,
-                        0 => Color32::WHITE,
-                        _ => YELLOW,
-                    }
-                };
+                let max_rpm = effective_max_rpm(cur.max_rpm, learned_peak);
+                let shift = shift_fill(connected, cur.gear, cur.rpm, max_rpm);
+                let gear_c = gear_color(connected, cur.gear, shift.is_some());
                 let gear_x = bx0 + total + rect.width() * 0.050;
                 txt(p, Pos2::new(gear_x, cy), &gear_s, rect.height() * 0.40, gear_c, st.outline);
+                if let Some(fill) = shift {
+                    // thin shift bar above the gear: fills left->right with RPM, solid red at max
+                    let bw = rect.width() * 0.06;
+                    let bh = (rect.height() * 0.035).max(2.0);
+                    let bx = gear_x - bw / 2.0;
+                    let by = cy - rect.height() * 0.285;
+                    p.rect_filled(Rect::from_min_size(Pos2::new(bx, by), Vec2::new(bw, bh)), Rounding::ZERO, track_c);
+                    p.rect_filled(Rect::from_min_size(Pos2::new(bx, by), Vec2::new(bw * fill, bh)), Rounding::ZERO, RED);
+                }
                 let sx = gear_x + rect.width() * 0.068;
                 // speed/km-h block centered on the gear height (top speed, bottom km/h)
                 txt(p, Pos2::new(sx, cy - rect.height() * 0.06), &format!("{}", cur.speed_kph.round() as i32), rect.height() * 0.21, top_c, st.outline);
@@ -1481,8 +1536,11 @@ fn main() -> eframe::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{bar_caps, bar_layout, bar_parts, border_rects, cover_crop, logo_icon, parse_bmp_square, trace_x, Sample};
-    use eframe::egui::{pos2, Rect};
+    use super::{
+        bar_caps, bar_layout, bar_parts, border_rects, cover_crop, effective_max_rpm, gear_color, logo_icon, parse_bmp_square, sane_max_rpm, shift_fill, trace_x, update_learned_peak,
+        Sample, DIM_C, RED,
+    };
+    use eframe::egui::{pos2, Color32, Rect};
 
     #[test]
     fn trace_x_fills_plot_edges() {
@@ -1658,5 +1716,68 @@ mod tests {
         assert_eq!(bar_caps(0.994), (false, true));
         assert_eq!(bar_caps(0.995), (true, true));
         assert_eq!(bar_caps(1.0), (true, true));
+    }
+
+    #[test]
+    fn shift_indicator_threshold_and_sanity() {
+        // car max RPM sanity check: finite, 1,000-30,000
+        assert_eq!(sane_max_rpm(8000.0), 8000.0);
+        assert_eq!(sane_max_rpm(1_000.0), 1_000.0);
+        assert_eq!(sane_max_rpm(30_000.0), 30_000.0);
+        assert_eq!(sane_max_rpm(999.0), 0.0);
+        assert_eq!(sane_max_rpm(30_001.0), 0.0);
+        assert_eq!(sane_max_rpm(f64::NAN), 0.0);
+        assert_eq!(sane_max_rpm(f64::INFINITY), 0.0);
+        assert_eq!(sane_max_rpm(0.0), 0.0);
+        // telemetry max wins; learned peak fallback; 0 = unknown
+        assert_eq!(effective_max_rpm(8000.0, 7000.0), 8000.0);
+        assert_eq!(effective_max_rpm(0.0, 7000.0), 7000.0);
+        assert_eq!(effective_max_rpm(0.0, 0.0), 0.0);
+        // warning at >=95% max, forward gears only; fill = rpm/max
+        assert_eq!(shift_fill(true, 3, 7599.0, 8000.0), None);
+        let fill = shift_fill(true, 3, 7600.0, 8000.0).unwrap();
+        assert!((fill - 0.95).abs() < 1e-6);
+        assert_eq!(shift_fill(true, 3, 8000.0, 8000.0), Some(1.0));
+        assert_eq!(shift_fill(true, 3, 8500.0, 8000.0), Some(1.0));
+        assert_eq!(shift_fill(true, 0, 8000.0, 8000.0), None);
+        assert_eq!(shift_fill(true, -1, 8000.0, 8000.0), None);
+        assert_eq!(shift_fill(false, 3, 8000.0, 8000.0), None);
+        assert_eq!(shift_fill(true, 3, 7600.0, 0.0), None); // no max yet -> no warning
+    }
+
+    #[test]
+    fn learned_peak_records_rpm_before_forward_upshift() {
+        let mk = |gear: i32, rpm: f32| Sample { gear, rpm, ..Default::default() };
+        // 1->2 records prev rpm
+        assert_eq!(update_learned_peak(0.0, Some(&mk(1, 6800.0)), &mk(2, 4200.0)), 6800.0);
+        // higher upshift rpm updates peak
+        assert_eq!(update_learned_peak(6800.0, Some(&mk(2, 7100.0)), &mk(3, 4500.0)), 7100.0);
+        // lower upshift rpm keeps peak
+        assert_eq!(update_learned_peak(7100.0, Some(&mk(3, 6500.0)), &mk(4, 4200.0)), 7100.0);
+        // downshift / N->1 / R->N / no prev / zero rpm ignored
+        assert_eq!(update_learned_peak(7100.0, Some(&mk(4, 7200.0)), &mk(3, 5000.0)), 7100.0);
+        assert_eq!(update_learned_peak(0.0, Some(&mk(0, 5000.0)), &mk(1, 3000.0)), 0.0);
+        assert_eq!(update_learned_peak(0.0, Some(&mk(-1, 5000.0)), &mk(0, 2000.0)), 0.0);
+        assert_eq!(update_learned_peak(0.0, None, &mk(1, 3000.0)), 0.0);
+        assert_eq!(update_learned_peak(0.0, Some(&mk(1, 0.0)), &mk(2, 4000.0)), 0.0);
+        // learned fallback: first upshift at 7000 -> warning threshold 6650, no warning before
+        let max = effective_max_rpm(0.0, 7000.0);
+        assert_eq!(shift_fill(true, 3, 6649.0, max), None);
+        assert!(shift_fill(true, 3, 6650.0, max).is_some());
+    }
+
+    #[test]
+    fn gear_colors_follow_shift_warning() {
+        // forward gears white normally, red in warning zone
+        assert_eq!(gear_color(true, 3, false), Color32::WHITE);
+        assert_eq!(gear_color(true, 3, true), RED);
+        assert_eq!(gear_color(true, 5, false), Color32::WHITE);
+        // R stays red, N stays white; warning irrelevant for R/N
+        assert_eq!(gear_color(true, -1, false), RED);
+        assert_eq!(gear_color(true, 0, false), Color32::WHITE);
+        assert_eq!(gear_color(true, 0, true), Color32::WHITE);
+        // disconnected stays dim
+        assert_eq!(gear_color(false, 3, false), DIM_C);
+        assert_eq!(gear_color(false, -1, true), DIM_C);
     }
 }
