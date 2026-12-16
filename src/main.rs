@@ -505,8 +505,39 @@ const YELLOW: Color32 = Color32::from_rgb(241, 196, 15);
 const TRACK_C: Color32 = Color32::from_rgb(44, 44, 48);
 const DIM_C: Color32 = Color32::from_rgb(120, 120, 125);
 
+fn settings_vid() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("settings")
+}
+
+/// Catmull-Rom subdivisions for a trace segment: none below 1px horizontal spacing (steady trace),
+/// 2 up to 2px, 4 while the session-start trace still spans wide gaps.
+fn trace_steps(dx: f32) -> u32 {
+    if dx > 2.0 {
+        4
+    } else if dx > 1.0 {
+        2
+    } else {
+        0
+    }
+}
+
+/// Adaptive repaint: 30fps only while visible telemetry changes; steady = 15fps.
+/// Epsilons ignore sub-pixel/format noise so a parked car settles. RPM included for the shift bar.
+fn telemetry_changed(a: &Sample, b: &Sample) -> bool {
+    (a.throttle - b.throttle).abs() > 0.002
+        || (a.brake - b.brake).abs() > 0.002
+        || (a.steering - b.steering).abs() > 0.002
+        || a.gear != b.gear
+        || (a.speed_kph - b.speed_kph).abs() > 0.05
+        || a.abs_active != b.abs_active
+        || (a.rpm - b.rpm).abs() > 25.0
+        || (a.max_rpm - b.max_rpm).abs() > 0.5
+}
+
 struct App {
     shared: Arc<Mutex<Shared>>,
+    history_buf: Vec<Sample>, // reused snapshot buffer (no per-frame history Vec alloc)
+    last_sample: Option<Sample>,
     last_bits: Option<u64>,
     last_connected: bool,
     wheel: egui::TextureHandle,
@@ -538,6 +569,8 @@ impl App {
     fn new(shared: Arc<Mutex<Shared>>, wheel: egui::TextureHandle, bg_tex: Option<egui::TextureHandle>, settings: UiSettings, tray_rx: std::sync::mpsc::Receiver<TrayEvent>, tray_hwnd: HWND) -> Self {
         Self {
             shared,
+            history_buf: Vec::with_capacity(HISTORY),
+            last_sample: None,
             last_bits: None,
             last_connected: false,
             wheel,
@@ -950,9 +983,11 @@ impl eframe::App for App {
                 }
             }
         }
-        let (history, latest, connected, learned_peak) = {
+        let (latest, connected, learned_peak) = {
             let g = self.shared.lock().unwrap();
-            (g.history.iter().copied().collect::<Vec<_>>(), g.latest, g.connected, g.learned_peak_rpm)
+            self.history_buf.clear();
+            self.history_buf.extend(g.history.iter().copied());
+            (g.latest, g.connected, g.learned_peak_rpm)
         };
         let st = *self.settings.lock().unwrap();
         while let Ok(ev) = self.tray_rx.try_recv() {
@@ -963,6 +998,7 @@ impl eframe::App for App {
                     self.forced_hidden = false;
                     self.visible_until = std::time::Instant::now() + Duration::from_secs(10);
                     ctx.request_repaint(); // apply Focus immediately instead of waiting for the heartbeat
+                    ctx.request_repaint_of(settings_vid()); // draw the newly shown settings window
                 }
                 TrayEvent::ToggleShow => {
                     if self.forced_hidden || self.is_hidden {
@@ -977,7 +1013,8 @@ impl eframe::App for App {
         }
         let cur_bits = latest.map(|s| s.elapsed_bits);
         let prev_connected = self.last_connected;
-        let new_data = cur_bits != self.last_bits || connected != self.last_connected;
+        let values_changed = latest.is_some_and(|s| self.last_sample.is_none_or(|p| telemetry_changed(&p, &s)));
+        self.last_sample = latest;
         if cur_bits.is_some() && cur_bits != self.last_bits {
             self.last_data_at = std::time::Instant::now();
         }
@@ -1013,6 +1050,9 @@ impl eframe::App for App {
                     st2.borders = c.borders;
                     st2.scale_idx = c.scale_idx;
                     drop(st2);
+                    if self.show_settings {
+                        ctx.request_repaint_of(settings_vid());
+                    }
                     if lock_changed {
                         ctx.send_viewport_cmd(ViewportCommand::MousePassthrough(c.locked));
                     }
@@ -1063,16 +1103,16 @@ impl eframe::App for App {
         let stale = now.duration_since(self.last_data_at) > Duration::from_secs(3);
         let desired_hidden = self.forced_hidden
             || (st.autohide && !self.show_settings && now > self.visible_until && (!connected || stale));
-        // Perf: repaint only on new elapsed sample (30fps cap while driving); hidden/off-track keeps a
-        // slow heartbeat — the reader thread wakes the UI instantly on session start.
-        ctx.request_repaint_after(Duration::from_millis(if desired_hidden {
+        // Adaptive fps: 30fps while visible telemetry changes, 15fps when steady; hidden/off-track
+        // keeps a slow heartbeat - the reader thread wakes the UI instantly on session start.
+        // egui subtracts one predicted frame (~16.7ms) from request_repaint_after, so 83ms targets
+        // ~66ms between steady frames (measured 15fps); 33ms lands on the 30fps cap.
+        ctx.request_repaint_after(Duration::from_millis(if desired_hidden || !connected {
             500
-        } else if new_data {
+        } else if values_changed {
             33
-        } else if connected {
-            200
         } else {
-            500
+            83
         }));
         // Window-level opacity (LWA_ALPHA): DWM blends whole window even over fullscreen flip surfaces,
         // where per-pixel egui alpha gets discarded/premultiplied dark. Elements draw opaque underneath.
@@ -1129,6 +1169,7 @@ impl eframe::App for App {
         if desired_hidden {
             return;
         }
+        let history = &self.history_buf;
         let cur = latest.unwrap_or_default();
 
         egui::CentralPanel::default()
@@ -1209,36 +1250,53 @@ impl eframe::App for App {
                     };
                     let tv = |i: usize| smooth(i, |s| s.throttle);
                     let bv = |i: usize| smooth(i, |s| s.brake);
-                    // Catmull-Rom curves through smoothed points: one polyline per series, ABS segments overdrawn yellow
+                    // Catmull-Rom curves through smoothed points: one polyline per series, ABS segments overdrawn yellow.
+                    // Subdivide only while samples are >1 logical px apart (session start); steady trace is <1px
+                    // per sample, so direct segments cut trace geometry ~4x with no visible change.
                     let point = |i: usize, brake: bool| pt(i, if brake { bv(i) } else { tv(i) });
-                    let subdiv = |a: usize, b: usize, brake: bool, out: &mut Vec<Pos2>| {
+                    let steps_for = |i: usize| {
+                        trace_steps((trace_x(t_latest, history[i].t, span, plot) - trace_x(t_latest, history[i - 1].t, span, plot)).abs())
+                    };
+                    let subdiv = |a: usize, b: usize, brake: bool, steps: u32, out: &mut Vec<Pos2>| {
+                        if steps == 0 {
+                            out.push(point(b, brake));
+                            return;
+                        }
                         let p0 = point(a.saturating_sub(1), brake).to_vec2();
                         let p1 = point(a, brake).to_vec2();
                         let p2 = point(b, brake).to_vec2();
                         let p3 = point((b + 1).min(last_smooth), brake).to_vec2();
-                        for step in 1..=4 {
-                            let t = step as f32 / 4.0;
+                        for step in 1..=steps {
+                            let t = step as f32 / steps as f32;
                             let t2 = t * t;
                             let t3 = t2 * t;
                             let q = 0.5 * (2.0 * p1 + (p2 - p0) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (p3 + p1 * 3.0 - p0 - p2 * 3.0) * t3);
                             out.push(Pos2::new(q.x.clamp(plot.min.x, plot.max.x), q.y.clamp(plot.min.y, plot.max.y)));
                         }
                     };
-                    let mut thr: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 4);
-                    let mut brk: Vec<Pos2> = Vec::with_capacity((history.len() - first) * 4);
+                    let n_vis = history.len() - first;
+                    let mut thr: Vec<Pos2> = Vec::with_capacity(n_vis);
+                    let mut brk: Vec<Pos2> = Vec::with_capacity(n_vis);
                     thr.push(point(first, false));
                     brk.push(point(first, true));
                     for i in (first + 1)..history.len() {
-                        subdiv(i - 1, i, false, &mut thr);
-                        subdiv(i - 1, i, true, &mut brk);
+                        let steps = steps_for(i);
+                        subdiv(i - 1, i, false, steps, &mut thr);
+                        subdiv(i - 1, i, true, steps, &mut brk);
                     }
                     p.add(egui::epaint::Shape::line(thr, Stroke::new(2.5_f32, GREEN)));
                     p.add(egui::epaint::Shape::line(brk, Stroke::new(2.5_f32, RED)));
                     for (i, s) in history.iter().enumerate().skip(first + 1) {
                         if s.abs_active {
-                            let mut pts = vec![point(i - 1, true)];
-                            subdiv(i - 1, i, true, &mut pts);
-                            p.add(egui::epaint::Shape::line(pts, Stroke::new(2.5_f32, YELLOW)));
+                            let steps = steps_for(i);
+                            if steps == 0 {
+                                p.add(egui::epaint::Shape::line_segment([point(i - 1, true), point(i, true)], Stroke::new(2.5_f32, YELLOW)));
+                            } else {
+                                let mut pts = Vec::with_capacity(steps as usize);
+                                pts.push(point(i - 1, true));
+                                subdiv(i - 1, i, true, steps, &mut pts);
+                                p.add(egui::epaint::Shape::line(pts, Stroke::new(2.5_f32, YELLOW)));
+                            }
                         }
                     }
                 } else if !connected {
@@ -1343,7 +1401,7 @@ impl eframe::App for App {
             let st_arc = self.settings.clone();
             let settings_visible = self.show_settings;
             ctx.show_viewport_deferred(
-                egui::ViewportId::from_hash_of("settings"),
+                settings_vid(),
                 egui::ViewportBuilder::default()
                     .with_inner_size([420.0, 440.0])
                     .with_resizable(false)
@@ -1351,12 +1409,14 @@ impl eframe::App for App {
                     .with_visible(self.show_settings)
                     .with_title("LMU-OSD Settings"),
                 move |sctx, _class| {
-                    // invisible deferred viewport otherwise defaults to immediate repaint,
-                    // which spins the root loop at vsync (CPU/GPU churn measured 2026-12-14)
-                    sctx.request_repaint_after(Duration::from_millis(500));
                     if !settings_visible {
+                        // invisible deferred viewport otherwise defaults to immediate repaint,
+                        // which spins the root loop at vsync (CPU/GPU churn measured 2026-12-14)
+                        sctx.request_repaint_after(Duration::from_millis(500));
                         return; // hidden window: no widget layout/draw work at all
                     }
+                    // visible + idle: no heartbeat; egui repaints on input/animations and root wakes
+                    // this viewport on external setting reloads (kills idle Settings CPU/GPU churn).
                     egui::CentralPanel::default().show(sctx, |ui| {
                         // settings-only typography/spacing: clone-on-write on this Ui, pill unaffected
                         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(15.5));
@@ -1411,10 +1471,7 @@ impl eframe::App for App {
                     if !h.is_null() {
                         self.focus_settings -= 1; // only burn retries once the window exists
                     }
-                    ctx.send_viewport_cmd_to(
-                        egui::ViewportId::from_hash_of("settings"),
-                        ViewportCommand::Focus,
-                    );
+                    ctx.send_viewport_cmd_to(settings_vid(), ViewportCommand::Focus);
                     // egui's Focus does not win against the foreground lock (or a fullscreen game),
                     // so also force it at the Win32 level until it sticks
                     if !h.is_null() {
@@ -1449,6 +1506,7 @@ impl eframe::App for App {
                 self.show_settings = false;
                 self.settings.lock().unwrap().close_requested = false;
                 self.visible_until = std::time::Instant::now() + Duration::from_secs(3);
+                ctx.request_repaint(); // apply hidden builder immediately
             }
             if cur.quit_requested {
                 self.quit();
@@ -1537,8 +1595,8 @@ fn main() -> eframe::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        bar_caps, bar_layout, bar_parts, border_rects, cover_crop, effective_max_rpm, gear_color, logo_icon, parse_bmp_square, sane_max_rpm, shift_fill, trace_x, update_learned_peak,
-        Sample, DIM_C, RED,
+        bar_caps, bar_layout, bar_parts, border_rects, cover_crop, effective_max_rpm, gear_color, logo_icon, parse_bmp_square, sane_max_rpm, shift_fill,
+        telemetry_changed, trace_steps, trace_x, update_learned_peak, Sample, DIM_C, RED,
     };
     use eframe::egui::{pos2, Color32, Rect};
 
@@ -1764,6 +1822,42 @@ mod tests {
         let max = effective_max_rpm(0.0, 7000.0);
         assert_eq!(shift_fill(true, 3, 6649.0, max), None);
         assert!(shift_fill(true, 3, 6650.0, max).is_some());
+    }
+
+    #[test]
+    fn adaptive_fps_detects_visible_telemetry_changes() {
+        let base = Sample { throttle: 0.5, brake: 0.2, steering: -0.1, abs_active: false, gear: 3, speed_kph: 120.0, rpm: 6000.0, max_rpm: 8000.0, ..Default::default() };
+        assert!(!telemetry_changed(&base, &base));
+        // sub-epsilon noise stays steady (15fps)
+        let mut b = base;
+        b.throttle += 0.001;
+        b.speed_kph += 0.04;
+        b.rpm += 20.0;
+        assert!(!telemetry_changed(&base, &b));
+        // each visible field change requests 30fps
+        for f in [
+            (|s: &mut Sample| s.throttle += 0.01) as fn(&mut Sample),
+            |s| s.brake += 0.01,
+            |s| s.steering += 0.01,
+            |s| s.gear += 1,
+            |s| s.speed_kph += 0.1,
+            |s| s.abs_active = true,
+            |s| s.rpm += 30.0,
+            |s| s.max_rpm += 1.0,
+        ] {
+            let mut c = base;
+            f(&mut c);
+            assert!(telemetry_changed(&base, &c));
+        }
+    }
+
+    #[test]
+    fn trace_subdivision_follows_horizontal_spacing() {
+        assert_eq!(trace_steps(0.5), 0); // steady 60Hz sample spacing at 213px/5s
+        assert_eq!(trace_steps(1.0), 0);
+        assert_eq!(trace_steps(1.5), 2);
+        assert_eq!(trace_steps(2.0), 2);
+        assert_eq!(trace_steps(2.5), 4);
     }
 
     #[test]

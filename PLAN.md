@@ -1,20 +1,22 @@
 # PLAN — LMU-OSD (compact, current state)
 
-Status: **working — v1.0.0 released 2026-12-14.** `TASKS.md` = history log. `PRIORITIES.md` = locked principles (do not edit without owner instruction).
+Status: **v1.0.0 released 2026-12-14 (`eframe`/OpenGL). Planning v2.0 native Win32 + Direct2D rewrite** — see `REWRITE_PLAN.md`. `TASKS.md` = history log. `PRIORITIES.md` = locked principles (do not edit without owner instruction).
 
-## Now (verified working)
+## Now (verified working on `main` — `eframe`/OpenGL)
 
-- Overlay pill: trace (time-based, smoothed, ABS yellow), brake/throttle bars, gear+speed, wheel icon. Plain rectangle pill.
-- Settings window opens with the overlay and reopens from tray → Settings (always on top, focused): size / locked / auto-hide / opacity / background dim. Custom `bg.bmp` (whole pill) + `wheel.bmp` skins, live reload. Tray menu: Show/Hide, Settings, Quit. Single exe total.
-- Portable config beside the exe (`lmu-osd-config.txt`; pre-rename `lmu-overlay-config.txt` still loads and migrates). Single-instance. Auto-hide off-track (draw-nothing, window never moves).
+- Overlay pill: trace (time-based, smoothed, ABS yellow), 3-segment brake/throttle bars (optional `%`, 1-physical-px panel borders), gear+speed+RPM shift indicator, wheel icon. Plain rectangle pill.
+- Settings window opens with the overlay and reopens from tray → Settings (always on top, focused): size / locked / auto-hide / opacity / background dim / text outline / show pedal % / panel borders. Custom `bg.bmp` (whole pill) + `wheel.bmp` skins, live reload. Tray menu: Show/Hide, Settings, Quit. Single exe total.
+- Portable config beside the exe (`lmu-osd-config.txt`; pre-rename `lmu-overlay-config.txt` still loads and migrates). Single-instance. Auto-hide off-track (`LWA_ALPHA=0` + `WS_EX_TOOLWINDOW`, window never moves).
 
-## Next queue (post-v1.0.0, surveyed 2026-12-16 — one feature at a time)
+## Next queue — v2.0 Native Win32 + Direct2D Rewrite (planned 2026-12-16, one phase at a time)
 
-1. **Pedal bars customization** (FEATURES item 11) — built 2026-12-16 (§108/§109/§113): "Show pedal %" toggle default hidden → full-canvas-height 3-segment bars (top 100% cap, body, bottom 1%-used cap; 4px logical caps, 1 physical px show-through gaps at any DPI); owner test pending.
-2. **Panel borders** (FEATURES item 12) — built 2026-12-16 (§112): dark ~50% black 1-physical-px crisp-snapped outline around graph canvas + each bar segment; Settings "Panel borders" toggle default ON; owner test pending.
-3. **Gear RPM shift indicator** (FEATURES item 13) — built 2026-12-16 (§114): gear white → red at ≥95% max RPM + thin red RPM bar above gear (fills with RPM); max RPM from telemetry @532 with learned-upshift fallback; owner test pending.
-4. **Performance pass** (FEATURES item 14) — adaptive fps (30 changing / ~15 steady), fix Settings-open idle repaint (~26% of a core measured), draw cuts, RAM best effort; target GPU <1% driving.
-- Deferred past v1: ABS/TC labels, trace source toggle (only if owner approves later).
+Full blueprint in `REWRITE_PLAN.md`. Target: **<1% GPU driving, <1% CPU driving, 0% idle, ~10–25 MB RAM, <1 MB exe**, 100% feature + config parity, zero `winit`/OpenGL interruption while playing LMU. Developed on branch `v2-d2d`.
+
+1. **Phase 1 — Core extraction** — decouple `src/lib.rs` from `egui`, extract `telemetry.rs`, `bmp.rs` (with load-time downscale), `layout.rs` + migrate unit tests.
+2. **Phase 2 — Native Win32 pill + Direct2D/DirectWrite renderer** — drop `eframe`/`raw-window-handle`, implement Win32 layered/topmost/click-through pill + full Direct2D HUD + tray + adaptive 30/15/0 fps + batched ABS polylines.
+3. **Phase 3 — Native Win32 Settings window** — native Win32 controls (zero GPU/OpenGL context), instant live apply, `force_foreground`, DPI-aware.
+4. **Phase 4 — Verification, perf benchmark & cleanup** — before/after perf numbers in LMU, docs aligned, merge `v2-d2d` → `main` after owner sign-off.
+- Deferred past v2.0: ABS/TC labels, trace source toggle (only if owner approves later).
 
 ## Known limits (accepted)
 

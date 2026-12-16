@@ -250,7 +250,7 @@ before touching the next. Never batch items (see `PRIORITIES.md` process rules).
       README/GitHub display + runtime tray HICON built from embedded pixels (GDI,
       no decoder dep). LICENSE already MIT/`Copyright (c) 2026 Mark Harvey Dolera` — verified, unchanged.
       *(Built 2026-12-14, TASKS §96; owner visual check pending.)*
-- [ ] **9. Cleanup pass (last step before release)** — remove redundant/
+- [x] **9. Cleanup pass (last step before release)** — remove redundant/
       useless code, dead comments, stale docs; align FEATURES/PLAN/README/
       TASKS. Verify clippy clean, tests pass, release builds, full smoke
       (launch, settings, tray, hide/show, bg+wheel) — behavior identical,
@@ -278,7 +278,7 @@ one at a time (owner rule). Work still obeys `PRIORITIES.md` (perf budgets, no
 heavy deps, exe < 5 MB, never stretch, never crash). Existing configs must keep
 loading (missing keys = defaults).
 
-- [ ] **11. Pedal bars customization** —
+- [x] **11. Pedal bars customization** —
       (a) Settings checkbox **"Show pedal %"** in Display (new config key,
       default **hidden**; missing key in old configs = hidden). Numbers hidden:
       brake/throttle bars span the **full trace-canvas height** (top = canvas
@@ -300,7 +300,7 @@ loading (missing keys = defaults).
       logical + gap fixed at exactly 1 physical px §113: `bar_layout()`,
       `bar_parts()`, `bar_caps()` + tests; smoke-verified 3-segment look both
       layouts; owner live test pending.)*
-- [ ] **12. Panel borders** (owner asked 2026-12-16, surveyed) — thin outline
+- [x] **12. Panel borders** (owner asked 2026-12-16, surveyed) — thin outline
       around the **graph canvas** and around **each segment** of the
       throttle/brake bars (caps + body each boxed; gaps stay clean). Color
       **dark ~50% black**; **1 physical pixel**, snapped to the device pixel
@@ -311,7 +311,7 @@ loading (missing keys = defaults).
       `border_rects()` + `draw_border()` 1-physical-px strips snapped outward
       to the device pixel grid + test; Settings checkbox; smoke-verified
       borders on/off + live reload at 125% DPI; owner live test pending.)*
-- [ ] **13. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
+- [x] **13. Gear RPM shift indicator** — Read engine RPM (`f64` @356, currently
       skipped in `_unused3`) + car max RPM (rF2 `mEngineMaxRPM` @532,
       sanity-checked: finite, plausible 1,000–30,000; else **learned
       fallback**: record RPM just before each gear-up, threshold ≈ 0.95× peak,
@@ -327,17 +327,29 @@ loading (missing keys = defaults).
       draw = forward gear white→red + thin red-over-track RPM bar above gear,
       95% threshold, fill = rpm/max. Smoke: idle render unchanged, no bar for
       N/disconnected; live driving test pending.)*
-- [ ] **14. Performance pass (target GPU <1% while driving, lower CPU/RAM)** —
-      Baseline 2026-12-16: owner sees ~3% GPU driving; measured idle with
-      Settings closed ~0%, **idle with Settings open = 1.55s CPU/6s (~26% of
-      one core)** — stop continuous repaint of visible Settings when idle.
-      **Adaptive fps** (owner-approved): 30fps while throttle/brake/steer/gear/
-      speed/abs change, ~15fps when steady; hidden unchanged (~0%). Draw-cost
-      cuts (tessellation/allocs, trace points if needed) without visible
-      regression. RAM **best-effort** (font atlas/textures/buffers trimmed;
-      report honest floor — working set measured 113 MB, most is GL
-      driver/shared). Report before/after numbers; honest floor if DWM
-      compositing keeps GPU ≥1%.
+- [~] **14. Performance pass (`eframe` — superseded by v2.0 Direct2D rewrite)** —
+      Partial `eframe` cuts prototyped in working tree (adaptive 30/15 fps,
+      `trace_steps`, `history_buf` reuse, idle visible-Settings fix), then
+      superseded by owner decision (2026-12-16) to rewrite on native Win32 +
+      Direct2D + DirectWrite so GPU (<1%), CPU (<1%), RAM (~10–25 MB), and
+      exe (<1 MB) break past the OpenGL/dual-viewport floor. All adaptive-fps,
+      BMP-downscale, and ABS-batching optimizations carry directly into v2.0.
+
+### v2.0 Native Win32 + Direct2D Rewrite (owner-directed 2026-12-16)
+
+Full blueprint in `REWRITE_PLAN.md`. One phase at a time on branch `v2-d2d`;
+100% feature + config parity; `PRIORITIES.md` rules unchanged.
+
+- [ ] **15. v2.0 Phase 1 — Core extraction** — decouple `src/lib.rs` from
+      `egui`, extract `telemetry.rs`, `bmp.rs` (with load-time downscale),
+      `layout.rs` + unit tests.
+- [ ] **16. v2.0 Phase 2 — Native Win32 pill + Direct2D/DirectWrite renderer** —
+      drop `eframe`/`raw-window-handle`, implement Win32 pill window, full
+      Direct2D HUD, tray, adaptive 30/15/0 fps, batched ABS polylines.
+- [ ] **17. v2.0 Phase 3 — Native Win32 Settings window** — native Win32
+      controls (zero GPU context), live apply, `force_foreground`, DPI-aware.
+- [ ] **18. v2.0 Phase 4 — Verification, perf benchmark & cleanup** —
+      before/after Task Manager numbers in LMU, docs aligned, merge to `main`.
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 

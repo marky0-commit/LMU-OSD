@@ -644,6 +644,12 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Draw: forward gear normal color changed yellow→white; warning = gear RED + thin bar above gear (w = 0.06w, h = max(0.035h, 2px), centered on gear, y = cy−0.285h): dark track + RED fill left→right with RPM (full solid red at max), only drawn in warning zone; no blinking. No new settings/config keys.
 - Tests: 13/13 (new `shift_indicator_threshold_and_sanity`, `learned_peak_records_rpm_before_forward_upshift`, `gear_colors_follow_shift_warning`). Clippy clean, release PASS 4.19 MB; smoke: idle render unchanged (no bar, gear dim/N white). Owner live driving test pending (cannot simulate shared memory).
 
+### 115. v2.0 Native Win32 + Direct2D rewrite planned (2026-12-16, no code)
+- Owner approved full rewrite off `eframe`/OpenGL onto native Win32 + Direct2D + DirectWrite to break the OpenGL/dual-viewport GPU (~2–3%) and RAM (~113 MB) floor for uninterrupted LMU driving.
+- Created `REWRITE_PLAN.md`: targets (<1% GPU driving, <1% CPU driving, 0% idle via `GetMessageW`, ~10–25 MB RAM, <1 MB exe), full feature & config parity checklist, clean module layout (`lib.rs`, `telemetry.rs`, `bmp.rs`, `layout.rs`, `render.rs`, `settings.rs`, `tray.rs`, `main.rs`), risks/mitigations, and 4 phased milestones on branch `v2-d2d`.
+- Updated `PLAN.md` and `FEATURES.md` (item 14 marked superseded; items 15–18 track Phases 1–4). `PRIORITIES.md` left untouched per its lock. `README.md` stays on v1.0.0 until v2.0 merges.
+- No code written; awaiting owner go to branch `v2-d2d` and start Phase 1 (and whether to stash or commit the uncommitted Item 14 `eframe` diff first).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
