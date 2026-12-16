@@ -94,14 +94,26 @@ pub fn display_speed(kph: f32, mph: bool) -> (i32, &'static str) {
     }
 }
 
-/// Gear color: R red, N white, forward gears white normally / red in the warning zone.
-pub fn gear_color(connected: bool, gear: i32, warning: bool) -> Rgba {
+/// Gear color: yellow while pit speed limiter is active; else R red, N white,
+/// forward gears white normally / red in the warning zone.
+pub fn gear_color(connected: bool, gear: i32, warning: bool, limiter: bool) -> Rgba {
     if !connected {
         DIM_C
+    } else if limiter {
+        YELLOW
     } else if gear == -1 || (gear >= 1 && warning) {
         RED
     } else {
         WHITE
+    }
+}
+
+/// Speed + unit label colors: both yellow while pit speed limiter is active.
+pub fn speed_colors(connected: bool, limiter: bool) -> (Rgba, Rgba) {
+    if connected && limiter {
+        (YELLOW, YELLOW)
+    } else {
+        (if connected { WHITE } else { DIM_C }, SUB_C)
     }
 }
 
@@ -243,14 +255,24 @@ mod tests {
 
     #[test]
     fn gear_colors_follow_shift_warning() {
-        assert_eq!(gear_color(true, 3, false), WHITE);
-        assert_eq!(gear_color(true, 3, true), RED);
-        assert_eq!(gear_color(true, 5, false), WHITE);
-        assert_eq!(gear_color(true, -1, false), RED);
-        assert_eq!(gear_color(true, -1, true), RED);
-        assert_eq!(gear_color(true, 0, false), WHITE);
-        assert_eq!(gear_color(true, 0, true), WHITE);
-        assert_eq!(gear_color(false, 3, false), DIM_C);
-        assert_eq!(gear_color(false, -1, true), DIM_C);
+        assert_eq!(gear_color(true, 3, false, false), WHITE);
+        assert_eq!(gear_color(true, 3, true, false), RED);
+        assert_eq!(gear_color(true, 5, false, false), WHITE);
+        assert_eq!(gear_color(true, -1, false, false), RED);
+        assert_eq!(gear_color(true, -1, true, false), RED);
+        assert_eq!(gear_color(true, 0, false, false), WHITE);
+        assert_eq!(gear_color(true, 0, true, false), WHITE);
+        assert_eq!(gear_color(false, 3, false, false), DIM_C);
+        assert_eq!(gear_color(false, -1, true, false), DIM_C);
+    }
+
+    #[test]
+    fn speed_limiter_turns_gear_speed_unit_yellow() {
+        assert_eq!(gear_color(true, 1, false, true), YELLOW);
+        assert_eq!(gear_color(true, 0, false, true), YELLOW);
+        assert_eq!(gear_color(false, 1, false, true), DIM_C);
+        assert_eq!(speed_colors(true, true), (YELLOW, YELLOW));
+        assert_eq!(speed_colors(true, false), (WHITE, SUB_C));
+        assert_eq!(speed_colors(false, true), (DIM_C, SUB_C));
     }
 }

@@ -55,7 +55,9 @@ struct Vehicle {
     steering_shaft_torque: f64,   // 452: steering shaft torque (Nm)
     _unused6a2: [u8; 72],         // 460..532 (wheels/misc)
     engine_max_rpm: f64,          // 532: rF2 mEngineMaxRPM
-    _unused6b: [u8; 152],         // 540..692
+    _unused6b: [u8; 64],          // 540..604
+    speed_limiter: u8,            // 604: rF2 mSpeedLimiter (0=off, 1=pit limiter active)
+    _unused6b2: [u8; 87],         // 605..692
     physical_steering_range: f32, // 692: rF2 mPhysicalSteeringWheelRange (deg; 0 on some GT3)
     _unused6c: [u8; 50],          // 696..746
     abs_active: u8,               // 746
@@ -74,6 +76,7 @@ const _: () = assert!(offset_of!(Vehicle, filtered_throttle) == 420);
 const _: () = assert!(offset_of!(Vehicle, filtered_brake) == 428);
 const _: () = assert!(offset_of!(Vehicle, steering_shaft_torque) == 452);
 const _: () = assert!(offset_of!(Vehicle, engine_max_rpm) == 532);
+const _: () = assert!(offset_of!(Vehicle, speed_limiter) == 604);
 const _: () = assert!(offset_of!(Vehicle, physical_steering_range) == 692);
 const _: () = assert!(offset_of!(Vehicle, abs_active) == 746);
 const _: () = assert!(std::mem::size_of::<Vehicle>() == VEHICLE_SIZE);
@@ -87,6 +90,7 @@ pub struct Sample {
     pub steering: f32,
     pub steer_range_deg: f32, // sanitized car lock-to-lock deg; 0 = missing (use config fallback)
     pub ffb_clipping: bool,   // |steering_shaft_torque| >= 12 Nm
+    pub speed_limiter: bool,  // pit speed limiter active
     pub abs_active: bool,
     pub gear: i32,
     pub speed_kph: f32,
@@ -175,6 +179,7 @@ pub fn telemetry_changed(a: &Sample, b: &Sample) -> bool {
         || (a.steering - b.steering).abs() > 0.002
         || (a.steer_range_deg - b.steer_range_deg).abs() > 0.5
         || a.ffb_clipping != b.ffb_clipping
+        || a.speed_limiter != b.speed_limiter
         || a.gear != b.gear
         || (a.speed_kph - b.speed_kph).abs() > 0.05
         || a.abs_active != b.abs_active
@@ -362,6 +367,7 @@ pub fn reader(shared: Arc<Mutex<Shared>>, pill_hwnd: &'static AtomicIsize) {
                             steering: steer(us),
                             steer_range_deg: sane_steer_range(v.physical_steering_range),
                             ffb_clipping: is_ffb_clipping(v.steering_shaft_torque),
+                            speed_limiter: v.speed_limiter != 0,
                             abs_active: v.abs_active != 0,
                             gear: v.gear,
                             rpm: if v.engine_rpm.is_finite() { v.engine_rpm.clamp(0.0, 40_000.0) as f32 } else { 0.0 },

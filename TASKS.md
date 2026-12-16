@@ -709,6 +709,15 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - `src/main.rs`: handles `WM_SETTINGS_RESET_POS` → snaps pill to bottom-center of primary monitor work area (`SPI_GETWORKAREA`), ensures visible, saves config, repaints.
 - Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 20/20 pass, `cargo build --release` PASS (**498 KB**); isolated smoke screenshot verified dark Settings UI (481×750, no clipping) and `Reset position` moved pill to `(691, 855)`. Zero driving perf cost. Owner check pending.
 
+### 127. Item 24 planned: pit speed limiter yellow gear + speed (2026-12-17, no code)
+- Owner request: turn gear + speed yellow when pit speed limiter is active.
+- Planned in `FEATURES.md` (item 24) and `PLAN.md`: expose `mSpeedLimiter` (`u8` @604, compile-asserted) from existing `Vehicle` struct; when `connected && speed_limiter`, gear + speed render `YELLOW`; wired into `telemetry_changed`. Zero perf impact, no new config/UI needed. No code written yet.
+
+### 128. Item 24 built: pit speed limiter yellow gear + speed + unit (2026-12-17)
+- `src/telemetry.rs`: exposed `speed_limiter` (`u8` @604, `mSpeedLimiter`, compile-asserted); added `Sample.speed_limiter` + wired into `telemetry_changed`.
+- `src/layout.rs`, `src/render.rs`: `gear_color()` and new `speed_colors()` render gear, speed, and `km/h`/`mph` in `YELLOW` while `connected && speed_limiter` (restores normal colors when off) + unit test `speed_limiter_turns_gear_speed_unit_yellow`.
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 21/21 pass, `cargo build --release` PASS (**498 KB**, +0 B). Owner live LMU pit-limiter toggle check pending.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

@@ -411,6 +411,15 @@ with missing keys defaulted.
       bottom-center of primary monitor work area (`SPI_GETWORKAREA`) and save.
       **Perf impact:** zero while driving (Settings-only, closed during play).
       *(Built 2026-12-17, TASKS §126; owner live test pending.)*
+- [x] **24. Pit speed limiter yellow gear + speed + unit** —
+      Expose `speed_limiter` (`u8` @604, `mSpeedLimiter`, compile-asserted)
+      from existing `Vehicle` padding (`_unused6b`). When `connected &&
+      speed_limiter != 0`, **gear**, **speed**, and **`km/h`/`mph`** render in
+      `YELLOW` (normal colors restore immediately when turned off). Included in
+      `telemetry_changed` so toggle repaints instantly. No new Settings
+      checkbox or config key needed. **Perf impact:** zero (1 byte from
+      existing 1,888 B read, 1 color branch, same draw calls, 0 B exe growth).
+      *(Built 2026-12-17, TASKS §128; owner live test pending.)*
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 

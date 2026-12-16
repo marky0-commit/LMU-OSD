@@ -28,8 +28,9 @@ use lmu_osd::Config;
 use crate::{
     bmp::{rgba_to_premul_bgra, RgbaImage},
     layout::{
-        bar_caps, bar_layout, bar_parts, border_rects, display_speed, gear_color, trace_steps,
-        trace_x, RectF, Rgba, DIM_C, GREEN, PILL_C, RED, SUB_C, TRACK_C, WHITE, YELLOW,
+        bar_caps, bar_layout, bar_parts, border_rects, display_speed, gear_color, speed_colors,
+        trace_steps, trace_x, RectF, Rgba, DIM_C, GREEN, PILL_C, RED, SUB_C, TRACK_C, WHITE,
+        YELLOW,
     },
     telemetry::{effective_max_rpm, effective_steer_range, shift_fill, steering_rad, Sample},
 };
@@ -477,10 +478,10 @@ impl Renderer {
             }
 
             // 5. Gear + RPM shift bar + Speed
-            let top_c = if connected { WHITE } else { DIM_C };
+            let (speed_c, unit_c) = speed_colors(connected, cur.speed_limiter);
             let max_rpm = effective_max_rpm(cur.max_rpm, learned_peak);
             let shift = shift_fill(connected, cur.gear, cur.rpm, max_rpm);
-            let gear_c = gear_color(connected, cur.gear, shift.is_some());
+            let gear_c = gear_color(connected, cur.gear, shift.is_some(), cur.speed_limiter);
             let gear_x = bx0 + total + w * 0.050;
             if let Some((lay, hw, hh)) = &lay_gear {
                 draw_layout(&rt, &brush, lay, gear_x, cy, *hw, *hh, h * 0.40, gear_c, cfg.outline);
@@ -497,10 +498,10 @@ impl Renderer {
             }
             let sx = gear_x + w * 0.068;
             if let Some((lay, hw, hh)) = &lay_speed {
-                draw_layout(&rt, &brush, lay, sx, cy - h * 0.06, *hw, *hh, h * 0.21, top_c, cfg.outline);
+                draw_layout(&rt, &brush, lay, sx, cy - h * 0.06, *hw, *hh, h * 0.21, speed_c, cfg.outline);
             }
             if let Some((lay, hw, hh)) = &lay_unit {
-                draw_layout(&rt, &brush, lay, sx, cy + h * 0.12, *hw, *hh, h * 0.09, SUB_C, cfg.outline);
+                draw_layout(&rt, &brush, lay, sx, cy + h * 0.12, *hw, *hh, h * 0.09, unit_c, cfg.outline);
             }
 
             // 6. Steering wheel image (hardware rotated)
