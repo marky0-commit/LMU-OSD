@@ -1,17 +1,16 @@
 # PLAN — LMU-OSD (compact, current state)
 
-Status: **v2.0 native Win32 + Direct2D rewrite built on branch `v2-d2d` (2026-12-16); v1.0.0 remains on `main`.** See `REWRITE_PLAN.md`. `TASKS.md` = history log. `PRIORITIES.md` = locked principles (do not edit without owner instruction).
+Status: **v2.0.0 native Win32 + Direct2D rewrite complete and verified live in LMU (2026-12-16).** See `REWRITE_PLAN.md`. `TASKS.md` = history log. `PRIORITIES.md` = locked principles (do not edit without owner instruction).
 
-## Now (v2.0 on `v2-d2d` — verified locally, owner live LMU test pending)
+## Now (v2.0.0 on `main` — verified live in LMU)
 
-- Native Win32 + Direct2D + DirectWrite (`windows 0.58`), zero `eframe`/`egui`/OpenGL/`winit`. Release exe **488.5 KB** (was 4.19 MB).
-- Measured locally (125% DPI, isolated temp copy): idle with Settings open **0.0156 s CPU / 6 s** (was 1.55 s — 100× drop), auto-hidden **0.0000 s CPU / 4 s**, RAM **52–56 MB WS / 58–60 MB private** (was 113 MB WS / 222 MB private).
-- Full feature + config parity: trace (time-based, smoothed, batched ABS yellow), 3-segment pixel-snapped brake/throttle bars (optional `%`, 1-physical-px panel borders), gear + speed + RPM shift indicator, rotated wheel, custom `bg.bmp`/`wheel.bmp` (load-time downscaled, live reload), `LWA_ALPHA` opacity/hide, `WS_EX_TOOLWINDOW` off-track hide, `Win+D` restore, `WS_EX_NOACTIVATE` (no focus theft), tray icon/menu, native Win32 Settings window (zero GPU context).
+- Native Win32 + software Direct2D + DirectWrite (`windows 0.58`), zero `eframe`/`egui`/OpenGL/`winit`. Release exe **~490 KB** (was 4.19 MB).
+- Verified live in LMU (16 cores): **0.05–1.07% CPU** (avg 0.51%), **0.69–0.85% GPU** (<1% target hit; avg 0.77%), **35.5–36.1 MB WS / 67–68.5 MB private** (was 113 / 222 MB), auto-hidden **0.00% CPU**.
+- Full feature + config parity: trace (time-based, smoothed, batched ABS yellow), 3-segment pixel-snapped brake/throttle bars (optional `%`, 1-physical-px panel borders), gear + speed + RPM shift indicator, rotated wheel, custom `bg.bmp`/`wheel.bmp` (load-time downscaled, live reload), `LWA_ALPHA` opacity/hide (skipped at 100% visible), `WS_EX_TOOLWINDOW` off-track hide, `Win+D` restore, `WS_EX_NOACTIVATE` (no focus theft), tray icon/menu, native Win32 Settings window (zero GPU context).
 
 ## Next
 
-- Owner live LMU driving test on `v2-d2d` (`target\release\lmu-osd.exe`): verify driving CPU/GPU/RAM in Task Manager, trace smoothness, ABS yellow, RPM shift bar, custom `bg.bmp`/`wheel.bmp`, drag/lock, `Win+D`, tray Settings.
-- Merge `v2-d2d` → `main` after owner sign-off; tag/release `v2.0.0` only when owner explicitly says go.
+- Tag / publish GitHub release `v2.0.0` when owner explicitly says go.
 - Deferred past v2.0: ABS/TC labels, trace source toggle (only if owner approves later).
 
 ## Known limits (accepted)

@@ -349,10 +349,11 @@ Full blueprint in `REWRITE_PLAN.md`. One phase at a time on branch `v2-d2d`;
       batched ABS polylines.
 - [x] **17. v2.0 Phase 3 — Native Win32 Settings window** — native Win32
       controls (zero GPU context), live apply, `force_foreground`, DPI-aware.
-- [ ] **18. v2.0 Phase 4 — Verification, perf benchmark & merge** — local
-      smoke/screenshots/perf verified (488.5 KB exe, 0.0000 s hidden CPU,
-      0.0156 s open-Settings CPU/6 s, 52–56 MB WS); owner live LMU driving
-      test + Task Manager numbers pending before merge to `main`.
+- [x] **18. v2.0 Phase 4 — Verification, perf benchmark & merge** — live LMU
+      verified (0.05–1.07% CPU avg 0.51%, 0.69–0.85% GPU avg 0.77%,
+      35.5–36.1 MB WS / 67–68.5 MB private, ~490 KB exe, 0.00% hidden CPU);
+      unused `assets/logo.rgba` removed, version bumped `2.0.0`, merged to
+      `main` and pushed.
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 

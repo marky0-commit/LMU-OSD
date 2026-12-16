@@ -6,7 +6,7 @@ Ultra-lightweight, standalone Windows desktop telemetry overlay for
 **Le Mans Ultimate** (`LMU_Data` shared memory), written in Rust with
 native **Win32 + Direct2D + DirectWrite** (`windows` crate). No WebView, no OpenGL, no heavy dependencies.
 
-Status: **v2.0.0-dev on branch `v2-d2d`** (v1.0.0 released 2026-12-14 on `main`).
+Status: **v2.0.0 built 2026-12-16** (native Win32 + Direct2D rewrite; v1.0.0 released 2026-12-14).
 
 ## Screenshot
 
@@ -34,8 +34,8 @@ Status: **v2.0.0-dev on branch `v2-d2d`** (v1.0.0 released 2026-12-14 on `main`)
   top-cropped, never stretched; dim slider in Settings).
 - Release profile tuned (`lto`, `codegen-units = 1`, `strip`) — overlay
   exe is **~490 KB**. Event-driven Win32 loop (`GetMessageW`): 0% CPU/GPU
-  when idle/hidden; adaptive 30 fps while inputs change, 15 fps steady,
-  0 fps when paused/frozen.
+  when idle/hidden; live in LMU **<1% GPU**, **~0.5% avg CPU**, **~36 MB RAM**
+  (adaptive 30 fps while inputs change, 15 fps steady, 0 fps when paused/frozen).
 
 ## Build
 

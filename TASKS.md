@@ -663,6 +663,12 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Fixes: cached `IDWriteTextLayout` + `DrawTextLayout` (replaces 9× per-label `DrawText` layout allocs) + 4-tap diagonal outline + grayscale text AA (`src/render.rs`); precomputed 5-point smoothed trace arrays once per frame (`src/render.rs`); skipped `WS_EX_LAYERED` when visible at 100% opacity so Direct2D presents directly without DWM layered readback (`src/main.rs`, re-enabled automatically for opacity <100% or hidden); reader wakes UI at 30 Hz instead of 60 Hz (`src/telemetry.rs`).
 - Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 16/16 pass, `cargo build --release` PASS. Ready for owner relaunch + live re-measure in LMU.
 
+### 118. v2.0.0 Phase 4 complete: software Direct2D live-verified, cleanup, merged to `main` (2026-12-16)
+- Live thread + GPU-engine profile of hardware Direct2D (`eae906e`) caught cross-GPU stall on hybrid system (dGPU `0x10c80` 1.47% → iGPU `0xe235` 0.8%, UI thread burning 1,437 ms / 3 s).
+- Switched `ID2D1HwndRenderTarget` to `D2D1_RENDER_TARGET_TYPE_SOFTWARE` (`e59f1f1`). Re-measured live in LMU (PID 8832, 16 cores, 10 s): **CPU 0.05–1.07% (avg 0.51%)**, **GPU 0.69–0.85% (avg 0.77%, <1% hit)**, **RAM 35.5–36.1 MB WS / 67–68.5 MB Priv**, 18–20 threads / 287–288 handles.
+- Phase 4 cleanup: deleted unused `assets/logo.rgba` (replaced by multi-size `assets/logo.ico`), bumped `Cargo.toml` to `2.0.0`, aligned `README.md`, `PLAN.md`, `FEATURES.md`, `REWRITE_PLAN.md`.
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test --all-targets` 16/16 pass, `cargo build --release` PASS (~490 KB). Merged `v2-d2d` → `main` and pushed `origin/main` (no tag/release yet — awaiting explicit owner go).
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

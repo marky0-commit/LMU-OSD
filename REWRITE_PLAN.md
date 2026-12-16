@@ -1,6 +1,6 @@
 # REWRITE PLAN — LMU-OSD v2.0 (Native Win32 + Direct2D + DirectWrite)
 
-Status: **Built on branch `v2-d2d` (2026-12-16) — owner live LMU driving test pending.**
+Status: **Complete — v2.0.0 merged to `main` (2026-12-16).**
 Goal: Replace `eframe` / `egui` / `glow` (OpenGL) / `winit` with native **Win32 + Direct2D + DirectWrite** in Rust so LMU-OSD runs with near-zero interruption while playing Le Mans Ultimate.
 
 ---
@@ -17,15 +17,15 @@ Moving to native Win32 + Direct2D removes OpenGL and `winit` completely while ke
 
 ---
 
-## Performance Targets (v2.0)
+## Performance Results (Measured Live in LMU, 16 Cores)
 
-| Metric | v1.0.0 (`eframe`/OpenGL) | v2.0 Target (Win32 + Direct2D) |
+| Metric | v1.0.0 (`eframe`/OpenGL) | v2.0.0 (Win32 + Software Direct2D) |
 |---|---|---|
-| **Driving GPU** | ~2–3% | **< 1%** (~0.2–0.8%) |
-| **Driving CPU** | ~2–5% | **< 1%** |
-| **Idle / Hidden** | ~0% CPU / 0% GPU | **0% CPU / 0% GPU** (`GetMessageW` sleeps in kernel) |
-| **RAM (Working Set)** | ~85–113 MB | **~10–25 MB** |
-| **Release `.exe` size** | ~4.2 MB | **< 1 MB** (~300–600 KB) |
+| **Driving GPU** | ~2–3% | **0.69–0.85%** (avg 0.77%) |
+| **Driving CPU** | ~2–5.9% | **0.05–1.07%** (avg 0.51%) |
+| **Idle / Hidden** | ~0% CPU / 0% GPU | **0.00% CPU / 0% GPU** (`GetMessageW`) |
+| **RAM (Working Set / Private)** | ~113 MB / 222 MB | **35.5–36.1 MB / 67–68.5 MB** |
+| **Release `.exe` size** | ~4.2 MB | **~490 KB** |
 
 ---
 

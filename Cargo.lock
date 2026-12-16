@@ -26,7 +26,7 @@ dependencies = [
 
 [[package]]
 name = "lmu-osd"
-version = "2.0.0-dev"
+version = "2.0.0"
 dependencies = [
  "windows",
  "winresource",
