@@ -718,6 +718,11 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - `src/layout.rs`, `src/render.rs`: `gear_color()` and new `speed_colors()` render gear, speed, and `km/h`/`mph` in `YELLOW` while `connected && speed_limiter` (restores normal colors when off) + unit test `speed_limiter_turns_gear_speed_unit_yellow`.
 - Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test` 21/21 pass, `cargo build --release` PASS (**498 KB**, +0 B). Owner live LMU pit-limiter toggle check pending.
 
+### 129. Storage cleanup + v2.1.0 release (2026-12-17)
+- Owner confirmed items 19–24 working live in LMU (PID 3336, 16 cores, 10 s: CPU 0.03–0.87% avg 0.35%, GPU 0.71–0.87% avg 0.78%, WS 35.3–36.2 MB, 498 KB exe).
+- Backed up owner's beside-exe files (`bg.bmp`, `wheel.bmp`, `lmu-osd-config.txt`), purged stale `target/` (was 1,941.9 MB from pre-v2 `eframe` + debug builds), ran fresh `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets` (21/21 pass), `cargo build --release`, removed `target\debug` so only clean release remains, and restored owner files.
+- Bumped `Cargo.toml` to `2.1.0`, updated `README.md` and `PLAN.md`, pushed `main`, tagged `v2.1.0`, and published GitHub release with `lmu-osd.exe`.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.

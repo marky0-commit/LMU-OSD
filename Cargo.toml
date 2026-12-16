@@ -1,6 +1,6 @@
 [package]
 name = "lmu-osd"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 description = "LMU-OSD — lightweight native Win32/Direct2D telemetry overlay for Le Mans Ultimate"
 license = "MIT"
