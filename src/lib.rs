@@ -1,11 +1,9 @@
-use eframe::egui::Pos2;
-
 pub const SCALES: [f32; 3] = [0.85, 1.0, 1.2];
 pub const BASE_SIZE: [f32; 2] = [430.0, 100.0];
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Config {
-    pub pos: Option<Pos2>,
+    pub pos: Option<[f32; 2]>,
     pub locked: bool,
     pub scale_idx: usize,
     pub autohide: bool,
@@ -18,16 +16,31 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { pos: None, locked: true, scale_idx: 1, autohide: true, opacity: 100, bg_dim: 60, outline: true, show_pct: false, borders: true }
+        Self {
+            pos: None,
+            locked: true,
+            scale_idx: 1,
+            autohide: true,
+            opacity: 100,
+            bg_dim: 60,
+            outline: true,
+            show_pct: false,
+            borders: true,
+        }
     }
 }
 
-/// Portable: config lives next to the exes.
-pub fn config_path() -> std::path::PathBuf {
+/// Files beside the exe (portable, like the config).
+pub fn exe_adjacent(name: &str) -> std::path::PathBuf {
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
-        return dir.join("lmu-osd-config.txt");
+        return dir.join(name);
     }
-    std::path::PathBuf::from("lmu-osd-config.txt")
+    std::path::PathBuf::from(name)
+}
+
+/// Portable: config lives next to the exe.
+pub fn config_path() -> std::path::PathBuf {
+    exe_adjacent("lmu-osd-config.txt")
 }
 
 pub fn load_config() -> Config {
@@ -42,8 +55,8 @@ pub fn load_config() -> Config {
     for line in text.lines() {
         if let Some((k, v)) = line.split_once('=') {
             match k {
-                "x" => if let Ok(x) = v.parse() { cfg.pos.get_or_insert(Pos2::ZERO).x = x; },
-                "y" => if let Ok(y) = v.parse() { cfg.pos.get_or_insert(Pos2::ZERO).y = y; },
+                "x" => if let Ok(x) = v.parse() { cfg.pos.get_or_insert([0.0, 0.0])[0] = x; },
+                "y" => if let Ok(y) = v.parse() { cfg.pos.get_or_insert([0.0, 0.0])[1] = y; },
                 "locked" => cfg.locked = v == "1",
                 "scale" => if let Ok(s) = v.parse::<usize>() { cfg.scale_idx = s.min(2); },
                 "autohide" => cfg.autohide = v == "1",
@@ -64,12 +77,12 @@ pub fn save_config(cfg: &Config) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let p = cfg.pos.unwrap_or(Pos2::ZERO);
+    let p = cfg.pos.unwrap_or([0.0, 0.0]);
     let _ = std::fs::write(
         path,
         format!(
             "x={}\ny={}\nlocked={}\nscale={}\nautohide={}\nopacity={}\nbg_dim={}\noutline={}\nshow_pct={}\nborders={}\n",
-            p.x, p.y, cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8, cfg.borders as u8
+            p[0], p[1], cfg.locked as u8, cfg.scale_idx, cfg.autohide as u8, cfg.opacity, cfg.bg_dim, cfg.outline as u8, cfg.show_pct as u8, cfg.borders as u8
         ),
     );
 }

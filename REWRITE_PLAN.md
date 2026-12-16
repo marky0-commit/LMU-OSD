@@ -1,6 +1,6 @@
 # REWRITE PLAN — LMU-OSD v2.0 (Native Win32 + Direct2D + DirectWrite)
 
-Status: **Planned (2026-12-16) — awaiting owner go before writing code.**
+Status: **Built on branch `v2-d2d` (2026-12-16) — owner live LMU driving test pending.**
 Goal: Replace `eframe` / `egui` / `glow` (OpenGL) / `winit` with native **Win32 + Direct2D + DirectWrite** in Rust so LMU-OSD runs with near-zero interruption while playing Le Mans Ultimate.
 
 ---

@@ -4,9 +4,9 @@
 
 Ultra-lightweight, standalone Windows desktop telemetry overlay for
 **Le Mans Ultimate** (`LMU_Data` shared memory), written in Rust with
-`eframe` (`egui`) + `windows-sys`. No WebView, no heavy dependencies.
+native **Win32 + Direct2D + DirectWrite** (`windows` crate). No WebView, no OpenGL, no heavy dependencies.
 
-Status: **v1.0.0 released 2026-12-14**.
+Status: **v2.0.0-dev on branch `v2-d2d`** (v1.0.0 released 2026-12-14 on `main`).
 
 ## Screenshot
 
@@ -33,8 +33,9 @@ Status: **v1.0.0 released 2026-12-14**.
   Optional background: drop a BMP named `bg.bmp` beside the exe (whole pill,
   top-cropped, never stretched; dim slider in Settings).
 - Release profile tuned (`lto`, `codegen-units = 1`, `strip`) — overlay
-  exe is ~4.2 MB. Near-zero CPU/GPU when idle; repaint only on new
-  telemetry samples, capped at 30fps while driving.
+  exe is **~490 KB**. Event-driven Win32 loop (`GetMessageW`): 0% CPU/GPU
+  when idle/hidden; adaptive 30 fps while inputs change, 15 fps steady,
+  0 fps when paused/frozen.
 
 ## Build
 
@@ -66,10 +67,17 @@ stays portable — copy it anywhere and settings travel with it.
 
 | Path | Purpose |
 |---|---|
-| `src/main.rs` | Overlay app + tray + settings window + LMU reader |
+| `src/main.rs` | Win32 pill window + event loop + auto-hide/topmost/watcher |
+| `src/render.rs` | Direct2D + DirectWrite HUD renderer |
+| `src/settings.rs` | Native Win32 Settings window |
+| `src/tray.rs` | System-tray icon & menu |
+| `src/telemetry.rs` | `LMU_Data` 60 Hz shared-memory reader |
+| `src/bmp.rs` | Custom `bg.bmp` / `wheel.bmp` decoder, crop, downscale |
+| `src/layout.rs` | Pure layout, pixel-snapping & color math |
 | `src/lib.rs` | Shared portable config load/save |
 | `assets/wheel.rgba` | Embedded steering-wheel texture (128×128 RGBA) |
-| `assets/logo.rgba` / `assets/logo.png` | Minimal logo (tray icon + docs) |
+| `assets/logo.ico` / `assets/logo.png` | Minimal logo (exe + tray + window icon + docs) |
+| `REWRITE_PLAN.md` | v2.0 Direct2D rewrite blueprint |
 | `TASKS.md` | Development task log |
 | `FEATURES.md` | Custom-image guide + feature work list |
 

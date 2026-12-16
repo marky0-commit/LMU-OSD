@@ -1,21 +1,17 @@
 # PLAN — LMU-OSD (compact, current state)
 
-Status: **v1.0.0 released 2026-12-14 (`eframe`/OpenGL). Planning v2.0 native Win32 + Direct2D rewrite** — see `REWRITE_PLAN.md`. `TASKS.md` = history log. `PRIORITIES.md` = locked principles (do not edit without owner instruction).
+Status: **v2.0 native Win32 + Direct2D rewrite built on branch `v2-d2d` (2026-12-16); v1.0.0 remains on `main`.** See `REWRITE_PLAN.md`. `TASKS.md` = history log. `PRIORITIES.md` = locked principles (do not edit without owner instruction).
 
-## Now (verified working on `main` — `eframe`/OpenGL)
+## Now (v2.0 on `v2-d2d` — verified locally, owner live LMU test pending)
 
-- Overlay pill: trace (time-based, smoothed, ABS yellow), 3-segment brake/throttle bars (optional `%`, 1-physical-px panel borders), gear+speed+RPM shift indicator, wheel icon. Plain rectangle pill.
-- Settings window opens with the overlay and reopens from tray → Settings (always on top, focused): size / locked / auto-hide / opacity / background dim / text outline / show pedal % / panel borders. Custom `bg.bmp` (whole pill) + `wheel.bmp` skins, live reload. Tray menu: Show/Hide, Settings, Quit. Single exe total.
-- Portable config beside the exe (`lmu-osd-config.txt`; pre-rename `lmu-overlay-config.txt` still loads and migrates). Single-instance. Auto-hide off-track (`LWA_ALPHA=0` + `WS_EX_TOOLWINDOW`, window never moves).
+- Native Win32 + Direct2D + DirectWrite (`windows 0.58`), zero `eframe`/`egui`/OpenGL/`winit`. Release exe **488.5 KB** (was 4.19 MB).
+- Measured locally (125% DPI, isolated temp copy): idle with Settings open **0.0156 s CPU / 6 s** (was 1.55 s — 100× drop), auto-hidden **0.0000 s CPU / 4 s**, RAM **52–56 MB WS / 58–60 MB private** (was 113 MB WS / 222 MB private).
+- Full feature + config parity: trace (time-based, smoothed, batched ABS yellow), 3-segment pixel-snapped brake/throttle bars (optional `%`, 1-physical-px panel borders), gear + speed + RPM shift indicator, rotated wheel, custom `bg.bmp`/`wheel.bmp` (load-time downscaled, live reload), `LWA_ALPHA` opacity/hide, `WS_EX_TOOLWINDOW` off-track hide, `Win+D` restore, `WS_EX_NOACTIVATE` (no focus theft), tray icon/menu, native Win32 Settings window (zero GPU context).
 
-## Next queue — v2.0 Native Win32 + Direct2D Rewrite (planned 2026-12-16, one phase at a time)
+## Next
 
-Full blueprint in `REWRITE_PLAN.md`. Target: **<1% GPU driving, <1% CPU driving, 0% idle, ~10–25 MB RAM, <1 MB exe**, 100% feature + config parity, zero `winit`/OpenGL interruption while playing LMU. Developed on branch `v2-d2d`.
-
-1. **Phase 1 — Core extraction** — decouple `src/lib.rs` from `egui`, extract `telemetry.rs`, `bmp.rs` (with load-time downscale), `layout.rs` + migrate unit tests.
-2. **Phase 2 — Native Win32 pill + Direct2D/DirectWrite renderer** — drop `eframe`/`raw-window-handle`, implement Win32 layered/topmost/click-through pill + full Direct2D HUD + tray + adaptive 30/15/0 fps + batched ABS polylines.
-3. **Phase 3 — Native Win32 Settings window** — native Win32 controls (zero GPU/OpenGL context), instant live apply, `force_foreground`, DPI-aware.
-4. **Phase 4 — Verification, perf benchmark & cleanup** — before/after perf numbers in LMU, docs aligned, merge `v2-d2d` → `main` after owner sign-off.
+- Owner live LMU driving test on `v2-d2d` (`target\release\lmu-osd.exe`): verify driving CPU/GPU/RAM in Task Manager, trace smoothness, ABS yellow, RPM shift bar, custom `bg.bmp`/`wheel.bmp`, drag/lock, `Win+D`, tray Settings.
+- Merge `v2-d2d` → `main` after owner sign-off; tag/release `v2.0.0` only when owner explicitly says go.
 - Deferred past v2.0: ABS/TC labels, trace source toggle (only if owner approves later).
 
 ## Known limits (accepted)

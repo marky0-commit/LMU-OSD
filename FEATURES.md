@@ -340,16 +340,19 @@ loading (missing keys = defaults).
 Full blueprint in `REWRITE_PLAN.md`. One phase at a time on branch `v2-d2d`;
 100% feature + config parity; `PRIORITIES.md` rules unchanged.
 
-- [ ] **15. v2.0 Phase 1 — Core extraction** — decouple `src/lib.rs` from
-      `egui`, extract `telemetry.rs`, `bmp.rs` (with load-time downscale),
-      `layout.rs` + unit tests.
-- [ ] **16. v2.0 Phase 2 — Native Win32 pill + Direct2D/DirectWrite renderer** —
-      drop `eframe`/`raw-window-handle`, implement Win32 pill window, full
-      Direct2D HUD, tray, adaptive 30/15/0 fps, batched ABS polylines.
-- [ ] **17. v2.0 Phase 3 — Native Win32 Settings window** — native Win32
+- [x] **15. v2.0 Phase 1 — Core extraction** — decoupled `src/lib.rs` from
+      `egui`, extracted `telemetry.rs`, `bmp.rs` (with load-time downscale),
+      `layout.rs` + 16 unit tests.
+- [x] **16. v2.0 Phase 2 — Native Win32 pill + Direct2D/DirectWrite renderer** —
+      dropped `eframe`/`raw-window-handle`, built Win32 pill window, full
+      Direct2D HUD, tray (`ICONDIR` multi-size ICO parser), adaptive 30/15/0 fps,
+      batched ABS polylines.
+- [x] **17. v2.0 Phase 3 — Native Win32 Settings window** — native Win32
       controls (zero GPU context), live apply, `force_foreground`, DPI-aware.
-- [ ] **18. v2.0 Phase 4 — Verification, perf benchmark & cleanup** —
-      before/after Task Manager numbers in LMU, docs aligned, merge to `main`.
+- [ ] **18. v2.0 Phase 4 — Verification, perf benchmark & merge** — local
+      smoke/screenshots/perf verified (488.5 KB exe, 0.0000 s hidden CPU,
+      0.0156 s open-Settings CPU/6 s, 52–56 MB WS); owner live LMU driving
+      test + Task Manager numbers pending before merge to `main`.
 
 ### Settings integration — possible? (owner asked 2026-12-14)
 

@@ -650,6 +650,14 @@ Exe: `target\release\lmu-osd.exe` (4.19 MB, release profile `lto/codegen-units=1
 - Updated `PLAN.md` and `FEATURES.md` (item 14 marked superseded; items 15–18 track Phases 1–4). `PRIORITIES.md` left untouched per its lock. `README.md` stays on v1.0.0 until v2.0 merges.
 - No code written; awaiting owner go to branch `v2-d2d` and start Phase 1 (and whether to stash or commit the uncommitted Item 14 `eframe` diff first).
 
+### 116. v2.0 Native Win32 + Direct2D rewrite built on `v2-d2d` (2026-12-16)
+- Checkpointed Item 14 `eframe` diff + docs on `main` (`8e21c6a`), created branch `v2-d2d`.
+- Dropped `eframe` + `raw-window-handle` + `windows-sys`; switched to minimal `windows 0.58` (Win32 + Direct2D + DirectWrite + GDI + Shell + Controls + HiDpi).
+- Split cleanly into `src/lib.rs` (zero GUI deps, `[f32; 2]` pos), `src/telemetry.rs` (60 Hz spin-lock reader waking UI via `PostMessageW`), `src/bmp.rs` (added load-time box-downscale to ~2× display size + premul BGRA upload), `src/layout.rs` (pure geometry/colors), `src/render.rs` (Direct2D/DirectWrite HUD with batched ABS polylines, reused point buffers, `D2DERR_RECREATE_TARGET` recovery, hardware wheel rotation), `src/settings.rs` (native Win32 DPI-scaled Settings window, zero GPU context), `src/tray.rs` (multi-size ICO `ICONDIR` parser + tray menu), `src/main.rs` (event-driven `GetMessageW` loop, adaptive 30/15/0 fps, `WS_EX_NOACTIVATE`, `LWA_ALPHA` opacity/hide, `WS_EX_TOOLWINDOW`, `Win+D` un-minimize, 1 s config/BMP watch, single-instance).
+- Verified: `cargo clippy --all-targets -- -D warnings` clean, `cargo test --all-targets` 16/16 pass, `cargo build --release` PASS — exe **488.5 KB** (was 4.19 MB).
+- Smoke (isolated temp copy, 125% DPI): native screenshots verify crisp 1-physical-px borders/gaps, wheel, text outline, and Settings logo/layout; idle Settings-open CPU **0.0156 s / 6 s** (was 1.55 s), auto-hidden **0.0000 s / 4 s** (`WS_EX_TOOLWINDOW` set), RAM **52.1–55.9 MB WS / 57.5–60.0 MB private** (was 113 MB WS / 222 MB private).
+- Pending: owner live LMU driving test (CPU/GPU/RAM in Task Manager, trace smoothness, ABS yellow, RPM shift bar, custom skins, drag, `Win+D`, tray) before merging `v2-d2d` → `main`.
+
 ## Pending / Next
 - See `PLAN.md` (current plan, supersedes this list).
 - Live verification leftovers: driving perf numbers, trace smoothness in LMU.
